@@ -71,7 +71,11 @@
       const conv = l => l && 'ABC'.includes(l.day) ? { ...l, day: '1' + l.day } : l;
       o = { ...o, days: undefined, next: undefined, due: '', moved: '', cur: null, log: Array.isArray(o.log) ? o.log.map(conv) : [] };
     }
-    const s = { v: 2, step: num(o.step, 0.5, 5, 2), sound: o.sound !== false, next: days.includes(o.next) ? o.next : days[0], ex: {}, log: [], cur: null };
+    if (o.v !== 3) { // ve verzi 3 si čtvrtek (C) a pátek (D) vyměnily obsah
+      const swap = l => l && typeof l.day === 'string' ? { ...l, day: l.day.replace(/[CD]$/, x => x === 'C' ? 'D' : 'C') } : l;
+      o = { ...o, log: Array.isArray(o.log) ? o.log.map(swap) : [], cur: swap(o.cur), next: typeof o.next === 'string' ? o.next.replace(/D$/, 'C') : o.next };
+    }
+    const s = { v: 3, step: num(o.step, 0.5, 5, 2), sound: o.sound !== false, next: days.includes(o.next) ? o.next : days[0], ex: {}, log: [], cur: null };
     const isDay = x => typeof x === 'string' && /^20\d\d-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(x);
     s.days = Array.isArray(o.days) ? [...new Set(o.days)].filter(x => Number.isInteger(x) && x >= 0 && x < 7) : [];
     if (!s.days.length) s.days = [1, 2, 4, 5];
@@ -99,7 +103,7 @@
       };
       for (const id in EX) { if (c.pain && c.pain[id]) s.cur.pain[id] = 1; if (c.skip && c.skip[id]) s.cur.skip[id] = 1; }
     }
-    if (s.cur && o.v !== 2) { s.cur.s = 0; s.cur.rest = 0; s.stale = 1; } // plán se změnil, rozdělaný cvik začne znovu
+    if (s.cur && o.v !== 2 && o.v !== 3) { s.cur.s = 0; s.cur.rest = 0; s.stale = 1; } // plán se změnil, rozdělaný cvik začne znovu
     return s;
   }
   let S;

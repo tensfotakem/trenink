@@ -317,8 +317,8 @@
   const DAYS = {
     A: ['Prsa a triceps', ['bench incfly pushup pushdown deadbug', 'incline fly pushup kickback plank', 'bench neutral incfly pushdown deadbug', 'neutral fly pushup pushdown deadbug']],
     B: ['Záda a biceps', ['onearm widerow curl hammer plank', 'row onearm inccurl curl deadbug', 'onearm row curl hammer plank', 'row widerow curl hammer birddog']],
-    C: ['Prsa a ruce', ['incline fly inccurl kickback hammer', 'neutral pushup incfly hammer pushdown', 'incline pushup inccurl kickback curl', 'bench incfly inccurl kickback']],
-    D: ['Ramena, nohy a střed těla', ['squat lateral reardelt bridge birddog', 'lunge lateral reardelt bridge birddog', 'squat reardelt lateral lunge plank', 'bridge reardelt lateral birddog']]
+    C: ['Ramena, nohy a střed těla', ['squat lateral reardelt bridge birddog', 'lunge lateral reardelt bridge birddog', 'squat reardelt lateral lunge plank', 'bridge reardelt lateral birddog']],
+    D: ['Prsa a ruce', ['incline fly inccurl kickback hammer', 'neutral pushup incfly hammer pushdown', 'incline pushup inccurl kickback curl', 'bench incfly inccurl kickback']]
   };
   const TYPE = { M: 'bench neutral incline row onearm', L: 'squat lunge bridge', P: 'pushup', C: 'deadbug birddog plank' };
   const typeOf = id => Object.keys(TYPE).find(k => TYPE[k].split(' ').includes(id)) || 'I';
