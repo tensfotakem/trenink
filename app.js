@@ -71,7 +71,7 @@
       const conv = l => l && 'ABC'.includes(l.day) ? { ...l, day: '1' + l.day } : l;
       o = { ...o, days: undefined, next: undefined, due: '', moved: '', cur: null, log: Array.isArray(o.log) ? o.log.map(conv) : [] };
     }
-    const s = { step: num(o.step, 0.5, 5, 2), sound: o.sound !== false, next: days.includes(o.next) ? o.next : days[0], ex: {}, log: [], cur: null };
+    const s = { v: 2, step: num(o.step, 0.5, 5, 2), sound: o.sound !== false, next: days.includes(o.next) ? o.next : days[0], ex: {}, log: [], cur: null };
     const isDay = x => typeof x === 'string' && /^20\d\d-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(x);
     s.days = Array.isArray(o.days) ? [...new Set(o.days)].filter(x => Number.isInteger(x) && x >= 0 && x < 7) : [];
     if (!s.days.length) s.days = [1, 2, 4, 5];
@@ -99,6 +99,7 @@
       };
       for (const id in EX) { if (c.pain && c.pain[id]) s.cur.pain[id] = 1; if (c.skip && c.skip[id]) s.cur.skip[id] = 1; }
     }
+    if (s.cur && o.v !== 2) { s.cur.s = 0; s.cur.rest = 0; s.stale = 1; } // plán se změnil, rozdělaný cvik začne znovu
     return s;
   }
   let S;
@@ -193,6 +194,7 @@
   let keepScroll = 0;
 
   const item = () => PLAN[S.cur.day].items[S.cur.i];
+  const refit = () => { if (S.stale) { delete S.stale; delete S.cur.done[item().id]; loadSet(); } };
   const isPrep = () => !!item().prep && S.cur.s === 0;
   function loadSet() {
     const c = S.cur, it = item(), l = loadOf(it);
@@ -297,7 +299,7 @@
       if (isBand(it)) e.band = w;
       if (full && min >= it.hi) {
         if (isKg(it) && e.kg + S.step <= 24) { e.kg += S.step; e.lvl = 0; msg = `přidáš ${fmt(S.step)} kg`; }
-        else if (isBand(it) && w < 2) { e.band = w + 1; e.lvl = 0; msg = `${BANDS[e.band].toLowerCase()} guma`; }
+        else if (isBand(it) && w < 1) { e.band = w + 1; e.lvl = 0; msg = `${BANDS[e.band].toLowerCase()} guma`; }
         else msg = 'na maximu, drž techniku';
       } else if (full && min >= repsOf(it)) { e.lvl = Math.min(20, e.lvl + 1); msg = it.sec ? '+5 sekund' : '+1 opakování'; }
       else if (min < it.lo) { e.lvl = 0; if (Math.max(...sets.map(x => x.r)) < it.lo && isKg(it)) { lighter(1); msg = `ubereš ${fmt(S.step)} kg`; } }
@@ -395,7 +397,7 @@
         const o = JSON.parse(await f.text());
         if (!o || !Array.isArray(o.log)) throw 0;
         if (!confirm('Nahradit současná data zálohou?')) return;
-        S = clean(o); day = S.cur ? S.cur.day : S.next; save(); view = 'history'; render();
+        S = clean(o); refit(); day = S.cur ? S.cur.day : S.next; save(); view = 'history'; render();
       } catch (err) { alert('Tenhle soubor není záloha z této aplikace.'); }
     };
   }
@@ -450,6 +452,7 @@
     if (b && !b.disabled) actions[b.dataset.a](b.dataset.v, b);
   });
 
+  refit(); save();
   render();
   if ('serviceWorker' in navigator && window.isSecureContext) navigator.serviceWorker.register('sw.js').catch(() => {});
 })();

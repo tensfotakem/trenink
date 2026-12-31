@@ -200,6 +200,24 @@
       cues: ['Lokty lehce pokrčené.', 'Zvedej do stran, ne dozadu.', 'Hrudník nech přilepený k opěrce.'],
       watch: 'Stačí opravdu lehké činky, tady nejde o váhu.'
     },
+    widerow: {
+      name: 'Přítahy s lokty od těla', target: 'Horní záda, zadní ramena, biceps', muscles: ['back', 'delts'], palm: [-1, 0, 0], db: 'pair', bench: 'prone', yaw: -35, pitch: 16,
+      setup: 'Opěrku nastav asi na 35–45° a lehni si na ni hrudníkem.',
+      frames: [
+        [{ p: [0, 0.78], th: 55, foot: [-0.35, 0.09, 0.26], arm: { u: [0.03, -1, 0.08], f: [0, -1, 0.02] } }, 1.5],
+        [{ p: [0, 0.78], th: 55, foot: [-0.35, 0.09, 0.26], arm: { u: [-0.28, 0.06, 0.95], f: [0.04, -1, 0.04] } }, 2.6]],
+      cues: ['Hřbety rukou míří dopředu.', 'Lokty táhni do stran a nahoru.', 'Nahoře stiskni lopatky k sobě.'],
+      watch: 'Ber lehčí činky než u klasických přítahů. Ramena nekrč k uším.'
+    },
+    kickback: {
+      name: 'Zanožování činek na triceps', target: 'Triceps, bez tahu za hlavou', muscles: ['triceps'], palm: 'med', db: 'pair', bench: 'prone', yaw: -20, pitch: 12,
+      setup: 'Opěrku nastav asi na 35–45° a lehni si na ni hrudníkem.',
+      frames: [
+        [{ p: [0, 0.78], th: 55, foot: [-0.35, 0.09, 0.26], arm: { u: [-0.88, -0.36, 0.20], f: [0.12, -1, 0] } }, 1.6],
+        [{ p: [0, 0.78], th: 55, foot: [-0.35, 0.09, 0.26], arm: { u: [-0.88, -0.36, 0.20], f: [-0.90, -0.42, 0.04] } }, 2.8]],
+      cues: ['Lokty drž u těla a nehýbej s nimi.', 'Natahuj plynule, bez švihu.', 'Zpátky pomalu 3 sekundy.'],
+      watch: 'Stačí lehké činky. Lokty nahoře neprošlapuj, a když se ozvou, cvik ukonči.'
+    },
     straightarm: {
       name: 'Stahování gumy s rovnými pažemi', target: 'Široký sval zádový', muscles: ['back'], palm: [-0.3, -1, 0], anchor: [0.95, 1.98], yaw: 14, pitch: 8,
       setup: 'Gumu ukotvi v horní části dveří a o krok ustup.',
@@ -278,14 +296,14 @@
 
   // Které svaly cvik opravdu unaví; podle toho se počítá regenerace.
   const LOAD = {
-    'chest triceps': 'bench neutral incline bandpress pushup', chest: 'fly incfly', 'back biceps': 'row onearm pulldown bandrow', back: 'straightarm',
-    biceps: 'curl hammer inccurl bandcurl', triceps: 'pushdown ropedown', delts: 'lateral reardelt facepull', legs: 'squat lunge bridge'
+    'chest triceps': 'bench neutral incline bandpress pushup', chest: 'fly incfly', 'back biceps': 'row onearm widerow pulldown bandrow', back: 'straightarm',
+    biceps: 'curl hammer inccurl bandcurl', triceps: 'pushdown ropedown kickback', delts: 'lateral reardelt facepull', legs: 'squat lunge bridge'
   };
   for (const m in LOAD) for (const id of LOAD[m].split(' ')) EX[id].load = m.split(' ');
 
   // Startovní zátěž: kg na jednu činku (váha asi na 10 opakování), nebo síla gumy 0–2.
   const START = {
-    bench: { kg: 14 }, neutral: { kg: 14 }, incline: { kg: 12 }, fly: { kg: 6 }, incfly: { kg: 6 }, row: { kg: 12 }, onearm: { kg: 16 }, curl: { kg: 8 }, hammer: { kg: 8 }, inccurl: { kg: 6 },
+    bench: { kg: 14 }, neutral: { kg: 14 }, incline: { kg: 12 }, fly: { kg: 6 }, incfly: { kg: 6 }, row: { kg: 12 }, onearm: { kg: 16 }, curl: { kg: 8 }, hammer: { kg: 8 }, inccurl: { kg: 6 }, widerow: { kg: 8 }, kickback: { kg: 4 },
     lateral: { kg: 4 }, reardelt: { kg: 4 }, squat: { kg: 14 }, lunge: { kg: 6 }, bridge: { kg: 16 },
     bandpress: { band: 1 }, pulldown: { band: 1 }, bandrow: { band: 1 }, straightarm: { band: 0 }, facepull: { band: 0 }, bandcurl: { band: 1 }, pushdown: { band: 0 }, ropedown: { band: 0 }
   };
@@ -297,10 +315,10 @@
     { name: 'Odlehčení', note: 'Lehčí týden, svaly doženou růst', f: 0.8, M: [2, 10, 10], I: [2, 12, 12], L: [2, 10, 10], P: [2, 8, 8], C: [2, 8, 8], s: 25, easy: 1 }
   ];
   const DAYS = {
-    A: ['Prsa a triceps', ['bench incfly pushup pushdown deadbug', 'incline fly bandpress ropedown plank', 'bench neutral incfly pushdown deadbug', 'neutral fly pushup pushdown deadbug']],
-    B: ['Záda a biceps', ['onearm pulldown curl hammer plank', 'row straightarm inccurl bandcurl deadbug', 'onearm bandrow curl hammer plank', 'row pulldown bandcurl hammer birddog']],
-    C: ['Prsa a ruce', ['incline fly inccurl ropedown hammer', 'neutral pushup incfly hammer pushdown', 'incline bandpress inccurl ropedown bandcurl', 'bench incfly curl ropedown']],
-    D: ['Ramena, nohy a střed těla', ['squat lateral reardelt bridge birddog', 'lunge lateral facepull bridge birddog', 'squat reardelt lateral lunge plank', 'bridge facepull lateral birddog']]
+    A: ['Prsa a triceps', ['bench incfly pushup pushdown deadbug', 'incline fly pushup kickback plank', 'bench neutral incfly pushdown deadbug', 'neutral fly pushup pushdown deadbug']],
+    B: ['Záda a biceps', ['onearm widerow curl hammer plank', 'row onearm inccurl curl deadbug', 'onearm row curl hammer plank', 'row widerow curl hammer birddog']],
+    C: ['Prsa a ruce', ['incline fly inccurl kickback hammer', 'neutral pushup incfly hammer pushdown', 'incline pushup inccurl kickback curl', 'bench incfly inccurl kickback']],
+    D: ['Ramena, nohy a střed těla', ['squat lateral reardelt bridge birddog', 'lunge lateral reardelt bridge birddog', 'squat reardelt lateral lunge plank', 'bridge reardelt lateral birddog']]
   };
   const TYPE = { M: 'bench neutral incline row onearm', L: 'squat lunge bridge', P: 'pushup', C: 'deadbug birddog plank' };
   const typeOf = id => Object.keys(TYPE).find(k => TYPE[k].split(' ').includes(id)) || 'I';
