@@ -194,7 +194,7 @@
   }
 
   // ---------- náčiní ----------
-  const IRON = [0.13, 0.13, 0.15], PAD = [0.15, 0.155, 0.18], FRAME = [0.21, 0.215, 0.245], STEEL = [0.55, 0.56, 0.60], BAND = [0.50, 0.72, 0.98], DOOR = [0.13, 0.14, 0.18];
+  const IRON = [0.13, 0.13, 0.15], PAD = [0.15, 0.155, 0.18], FRAME = [0.21, 0.215, 0.245], STEEL = [0.55, 0.56, 0.60], BAND = [0.50, 0.72, 0.98], DOOR = [0.13, 0.14, 0.18], MAT = [0.15, 0.20, 0.31];
   function capsule(a, b, r0, r1, col, o) {
     const d = sub(b, a), l = len(d), Y = l > 1e-5 ? mul(d, 1 / l) : [0, 1, 0];
     const X = norm(cross(Math.abs(Y[2]) < 0.9 ? [0, 0, 1] : [1, 0, 0], Y));
@@ -437,15 +437,15 @@
     async load() {
       try {
         Stage.body = Stage.body || fetch('body.bin').then(r => { if (!r.ok) throw new Error('body.bin ' + r.status); return r.arrayBuffer(); });
-        const buf = await Stage.body, head = new Uint32Array(buf, 0, 10), out = [];
-        let o = 40;
-        for (let i = 0; i < 5; i++) {
+        const buf = await Stage.body, head = new Uint32Array(buf, 0, 14), out = [];
+        let o = 56;
+        for (let i = 0; i < 7; i++) {
           const n = head[i * 2], nv = n * 20, ni = head[i * 2 + 1];
           out.push(this.upload(new Uint8Array(buf, o, nv), new Uint16Array(buf, o + nv, ni)));
           o += nv + ni * 2;
           if (!i) { this.map = new Int8Array(buf, o, n * 6); o += Math.ceil(n * 6 / 4) * 4; }
         }
-        this.meshes = { body: out[0], grip: [out[1], out[2]], flat: [out[3], out[4]] };
+        this.meshes = { body: out[0], grip: [out[1], out[2]], flat: [out[3], out[4]], soft: [out[5], out[6]] };
         this.paint();
       } catch (e) {
         Stage.body = null;
@@ -473,15 +473,18 @@
       this.ex = ex; this.time = 0;
       this.resetView();
       this.paint();
-      const lo = [9, 9, 9], hi = [-9, -9, -9], total = ex.frames.reduce((s, f) => s + f[1], 0);
+      const lo = [9, 9, 9], hi = [-9, -9, -9], total = ex.frames.reduce((s, f) => s + f[1], 0), bx = [9, -9];
       const grow = (c, r) => { for (let k = 0; k < 3; k++) { lo[k] = Math.min(lo[k], c[k] - (r[k] === undefined ? r : r[k])); hi[k] = Math.max(hi[k], c[k] + (r[k] === undefined ? r : r[k])); } };
       for (let i = 0; i < 12; i++) {
         const fr = frames(sample(ex, total * i / 12), ex.palm, ex.palmL), g = gear(ex, fr, 12);
         grow(at(fr.nk, fr.HT, 0.13), 0.12); grow(fr.P, 0.12); grow(at(fr.P, fr.T, 0.35), 0.13);
         for (const q of fr.sides) { grow(q.sh, 0.07); grow(q.elbow, 0.05); grow(at(q.wrist, q.hd, 0.08), 0.07); grow(q.knee, 0.06); grow(q.ankle, 0.07); grow(at(q.ankle, q.toe, 0.16), 0.03); }
+        for (const x of [fr.P[0], fr.nk[0], ...fr.sides.flatMap(q => [q.knee[0], q.ankle[0]])]) { bx[0] = Math.min(bx[0], x); bx[1] = Math.max(bx[1], x); }
         for (const h of g.hex) grow(h.c, h.R);
         for (const p of g.out) if (!p.nofit) grow(p.c, [0, 1, 2].map(k => Math.abs(p.X[k]) * p.h[0] + Math.abs(p.Y[k]) * p.h[1] + Math.abs(p.Z[k]) * p.h[2] + p.r0));
       }
+      // podložka: horní plocha je přesně v úrovni, na které tělo leží, takže na ni dopadá i stín
+      this.mat = ex.mat ? box([(bx[0] + bx[1]) / 2, -0.009, 0], [1, 0, 0], [0, 1, 0], [ex.mat / 2, 0.009, 0.35], 0.006, MAT) : null;
       this.center = mul(add(lo, hi), 0.5);
       this.size = sub(hi, lo);
     }
@@ -527,7 +530,7 @@
         gl.useProgram(P.pr); attr(1);
         gl.bindBuffer(gl.ARRAY_BUFFER, this.ball.v); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, this.ball.i);
         gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0);
-        for (const p of shadow === 2 ? [box([0, -0.004, 0], [1, 0, 0], [0, 1, 0], [6, 0.002, 6], 0.001, IRON)] : out) {
+        for (const p of shadow === 3 ? [this.mat] : shadow === 2 ? [box([0, -0.004, 0], [1, 0, 0], [0, 1, 0], [6, 0.002, 6], 0.001, IRON)] : out) {
           if (shadow === 1 && p.noshadow) continue;
           gl.uniform3fv(P.u.c, p.c); gl.uniform3fv(P.u.h, p.h);
           gl.uniformMatrix3fv(P.u.B, false, [...p.X, ...p.Y, ...p.Z]);
@@ -549,13 +552,14 @@
           gl.enableVertexAttribArray(4); gl.bindBuffer(gl.ARRAY_BUFFER, this.tint); gl.vertexAttribPointer(4, 2, gl.BYTE, true, 4, 0);
           mesh(G.body, bones, 1, WHITE);
           gl.disableVertexAttribArray(4); gl.vertexAttrib2f(4, -1, 0);
-          fr.sides.forEach((s2, i) => mesh((hold && (s2.k > 0 || this.ex.db !== 'right') ? G.grip : G.flat)[i], bones, 0, WHITE));
+          fr.sides.forEach((s2, i) => mesh((hold && (s2.k > 0 || this.ex.db !== 'right') ? G.grip : this.ex.flat ? G.flat : G.soft)[i], bones, 0, WHITE));
         }
         for (const x of hex) mesh(this.hexMesh, one(mul(x.X, x.R), mul(x.Y, x.l), mul(x.Z, x.R), x.c), 2, IRON);
       };
 
       gl.enable(gl.BLEND); gl.disable(gl.DEPTH_TEST);
       gl.useProgram(P.pr); gl.uniform1f(P.u.sh, 2); prims(2);
+      if (this.mat) { gl.disable(gl.BLEND); gl.enable(gl.DEPTH_TEST); gl.uniform1f(P.u.sh, 0); prims(3); gl.clear(gl.DEPTH_BUFFER_BIT); gl.enable(gl.BLEND); gl.disable(gl.DEPTH_TEST); }
       // měkký stín: několik mírně posunutých světel, každé ztmaví pixel nejvýš jednou
       gl.enable(gl.STENCIL_TEST); gl.stencilOp(gl.KEEP, gl.KEEP, gl.INCR);
       for (const [x, z] of SOFT) {

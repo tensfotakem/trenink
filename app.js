@@ -3,7 +3,16 @@
   const ui = $('#ui'), sheet = $('#sheet'), KEY = 'trenink-v1';
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const fmt = n => String(Math.round(n * 100) / 100).replace('.', ',');
-  const days = Object.keys(PLAN), after = d => days[(days.indexOf(d) + 1) % days.length];
+  // Plán se řídí počtem dní, které sis vybral/a: 1 až 7 tréninků týdně má každý vlastní rozložení.
+  const LISTS = {}; for (const d in PLAN) (LISTS[PLAN[d].n] = LISTS[PLAN[d].n] || []).push(d);
+  const listOf = s => LISTS[s.days.length];
+  // Přechod na jiný počet dní: zůstává stejný týden i zhruba stejné místo v něm.
+  const moveTo = (d, s) => {
+    if (PLAN[d].n === s.days.length) return d;
+    const wk = l => l.filter(x => PLAN[x].week === PLAN[d].week), a = wk(LISTS[PLAN[d].n]), b = wk(listOf(s));
+    return b[Math.min(b.length - 1, Math.round(a.indexOf(d) / a.length * b.length))];
+  };
+  const after = d => { const l = LISTS[PLAN[d].n], i = l.indexOf(d) + 1; return i < l.length ? moveTo(l[i], S) : listOf(S)[0]; };
   const label = d => `${PLAN[d].week}. týden, trénink ${PLAN[d].letter}`;
   const plural = (n, a, b, c) => n === 1 ? a : n > 1 && n < 5 ? b : c;
 
@@ -19,7 +28,7 @@
   const wd = x => toDate(x).getDay();
   const apart = (a, b) => Math.round((toDate(b) - toDate(a)) / 864e5);
   // Regenerace podle svalů: stejný sval potřebuje S.heal dní (po náročném tréninku o den víc), jiný stačí další den.
-  // Po dvou tréninkových dnech za sebou je vždycky den volna.
+  // Po dvou tréninkových dnech za sebou je den volna, pokud sis sám/sama nevybral/a delší řadu dní.
   const tired = d => new Set(PLAN[d].items.flatMap(i => i.warm ? [] : EX[i.id].load || []));
   function earliest(day, past) {
     const need = tired(day);
@@ -29,10 +38,17 @@
       if (y > x) x = y;
     }
     const on = y => past.some(h => h.date === y);
-    if (x && on(plus(x, -1)) && on(plus(x, -2))) x = plus(x, 1);
+    let run = 0; while (x && run < 9 && on(plus(x, -run - 1))) run++;
+    if (run >= chain()) x = plus(x, 1);
     return x;
   }
-  const past = () => S.log.slice(-6).map(l => ({ date: iso(new Date(l.t)), day: l.day, hard: l.hard }));
+  // nejdelší řada vybraných dní za sebou (přes konec týdne), nejméně 2
+  const chain = () => {
+    if (S.days.length === 7) return 99;
+    let best = 2; for (const d of S.days) { let n = 1; while (S.days.includes((d + n) % 7)) n++; best = Math.max(best, n); }
+    return best;
+  };
+  const past = () => S.log.slice(-8).map(l => ({ date: iso(new Date(l.t)), day: l.day, hard: l.hard }));
   const lastLog = () => S.log[S.log.length - 1];
   const ready = (d = S.next) => { const x = earliest(d, past()), t = today(); return x > t ? x : t; };
   const slotFrom = x => { while (!S.days.includes(wd(x))) x = plus(x, 1); return x; };
@@ -56,7 +72,7 @@
     const out = [], hist = past();
     let p = { due: S.due, slot: S.slot || S.due }, k = S.next;
     for (let i = 0; i < n; i++) {
-      out.push({ date: p.due, day: k }); hist.push({ date: p.due, day: k }); if (hist.length > 6) hist.shift();
+      out.push({ date: p.due, day: k }); hist.push({ date: p.due, day: k }); if (hist.length > 8) hist.shift();
       k = after(k); p = advance(p.slot, k, hist);
     }
     return out;
@@ -75,14 +91,16 @@
       const swap = l => l && typeof l.day === 'string' ? { ...l, day: l.day.replace(/[CD]$/, x => x === 'C' ? 'D' : 'C') } : l;
       o = { ...o, log: Array.isArray(o.log) ? o.log.map(swap) : [], cur: swap(o.cur), next: typeof o.next === 'string' ? o.next.replace(/D$/, 'C') : o.next };
     }
-    const s = { v: 5, swap: {}, step: num(o.step, 0.5, 5, 2), sound: o.sound !== false, next: days.includes(o.next) ? o.next : days[0], ex: {}, log: [], cur: null };
-    for (const d of days) { // přehozené cviky: jen v rámci stejné skupiny
+    const s = { v: 6, swap: {}, step: num(o.step, 0.5, 5, 2), sound: o.sound !== false, next: '', ex: {}, log: [], cur: null };
+    for (const d in PLAN) { // přehozené cviky: jen v rámci stejné skupiny
       const w = o.swap && o.swap[d];
       if (w && typeof w === 'object') PLAN[d].items.forEach((it, n) => { if (w[n] !== it.id && EX[it.id].alts.includes(w[n])) (s.swap[d] = s.swap[d] || {})[n] = w[n]; });
     }
     const isDay = x => typeof x === 'string' && /^20\d\d-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(x);
     s.days = Array.isArray(o.days) ? [...new Set(o.days)].filter(x => Number.isInteger(x) && x >= 0 && x < 7) : [];
     if (!s.days.length) s.days = [1, 2, 4, 5];
+    s.from = PLAN[o.from] ? o.from : ''; // místo v plánu před změnou počtu dní, ať se překlikáváním neztratí
+    s.next = PLAN[o.next] ? moveTo(o.next, s) : listOf(s)[0];
     s.heal = o.heal === 3 ? 3 : 2;
     s.slot = isDay(o.slot) ? o.slot : '';
     s.due = isDay(o.due) ? o.due : '';
@@ -91,7 +109,7 @@
     for (const id in EX) {
       const e = o.ex && o.ex[id];
       if (!e || typeof e !== 'object') continue;
-      if (o.v !== 5) (s.redo = s.redo || {})[id] = { kg: num(e.kg, 2, 24, undefined), lvl: Math.floor(num(e.lvl, 0, 20, 0)) };
+      if (!(o.v >= 5)) (s.redo = s.redo || {})[id] = { kg: num(e.kg, 2, 24, undefined), lvl: Math.floor(num(e.lvl, 0, 20, 0)) };
       else s.ex[id] = { rm: EX[id].kin ? num(e.rm, 1, 60, undefined) : undefined, w: num(e.w, 2, 24, undefined), r: num(e.r, 1, 300, undefined), band: num(e.band, 0, 2, undefined) };
     }
     const sets = src => {
@@ -99,9 +117,9 @@
       for (const id in EX) if (src && Array.isArray(src[id])) r[id] = src[id].map(x => ({ w: num(x && x.w, 0, 24, 0), r: num(x && x.r, 0, 300, 0) }));
       return r;
     };
-    if (Array.isArray(o.log)) for (const l of o.log) if (l && days.includes(l.day) && num(l.t, 0, 1e14, 0)) s.log.push({ t: l.t, day: l.day, min: num(l.min, 0, 600, 0), hard: !!l.hard, sets: sets(l.sets) });
+    if (Array.isArray(o.log)) for (const l of o.log) if (l && PLAN[l.day] && num(l.t, 0, 1e14, 0)) s.log.push({ t: l.t, day: l.day, min: num(l.min, 0, 600, 0), hard: !!l.hard, sets: sets(l.sets) });
     const c = o.cur;
-    if (c && days.includes(c.day)) {
+    if (c && PLAN[c.day]) {
       const items = PLAN[c.day].items, i = Math.floor(num(c.i, 0, items.length - 1, 0));
       s.cur = {
         day: c.day, t: num(c.t, 0, 1e14, Date.now()), i, s: Math.floor(num(c.s, 0, 9, 0)), done: sets(c.done), pain: {}, skip: {},
@@ -109,7 +127,7 @@
       };
       for (const id in EX) { if (c.pain && c.pain[id]) s.cur.pain[id] = 1; if (c.skip && c.skip[id]) s.cur.skip[id] = 1; }
     }
-    if (s.cur && !(o.v >= 4)) { s.cur.s = 0; s.cur.rest = 0; s.stale = 1; } // plán se změnil, rozdělaný cvik začne znovu
+    if (s.cur && !(o.v >= 6)) { s.cur.s = 0; s.cur.rest = 0; s.stale = 1; } // plán se změnil, rozdělaný cvik začne znovu
     return s;
   }
   let S;
@@ -397,7 +415,7 @@
   }
   // Nejbližší trénink v plánu, kde se cvik zase objeví.
   function nextTime(id) {
-    for (let d = S.next, k = 0; k < days.length; k++, d = after(d)) { const it = PLAN[d].items.find(i => i.id === id); if (it) return it; }
+    for (let d = S.next, k = 0; k < listOf(S).length; k++, d = after(d)) { const it = PLAN[d].items.find(i => i.id === id); if (it) return it; }
     return itemOf(id);
   }
   // Data ze starší verze: síla se dopočítá z historie.
@@ -425,7 +443,7 @@
     if (count) {
       const entry = { t: Date.now(), day: c.day, min, hard: weak > 1 || Object.keys(c.pain).length > 0, sets: c.done };
       S.log.push(entry);
-      S.next = after(c.day);
+      S.next = after(c.day); S.from = '';
       Object.assign(S, advance(S.slot || today(), S.next, past())); S.moved = '';
     }
     delete S.swap[c.day]; S.cur = null;
@@ -511,11 +529,18 @@
         ${logItems(l).map(i => `<p>${EX[i.id].name}: ${isKg(i) ? fmt(Math.max(...l.sets[i.id].map(s => s.w))) + ' kg, ' : ''}${l.sets[i.id].map(s => s.r).join(', ')} ${i.sec ? 's' : 'opak.'}</p>`).join('')}</div>`).join('')}</div>${tabs('history')}`;
   }
 
+  // Upozornění, když vybrané dny nesedí k regeneraci.
+  function tight() {
+    const n = S.days.length, close = S.days.some(d => S.days.includes((d + 1) % 7));
+    if (n === 2 || n === 3) return close ? 'Celé tělo potřebuje mezi tréninky den volna. Vyber dny ob den, jinak se ti budou posouvat.' : S.heal === 3 && n === 3 ? 'S odpočinkem 72 hodin se tři tréninky do týdne nevejdou, budou se posouvat.' : '';
+    return n >= 5 && S.heal === 3 ? 'S odpočinkem 72 hodin se některé tréninky posunou.' : '';
+  }
   function settings() { keepAwake(false);
     ui.innerHTML = `<div class="page"><h1>Nastavení</h1>
       <label class="set">Krok váhy činek<select id="step">${[0.5, 1, 1.25, 2, 2.5, 4].map(v => `<option value="${v}" ${v === S.step ? 'selected' : ''}>${fmt(v)} kg</option>`).join('')}</select></label>
       <label class="set">Pípnutí na konci pauzy<select id="sound"><option value="1">Zapnuté</option><option value="0" ${S.sound ? '' : 'selected'}>Vypnuté</option></select></label>
       <h2>Kdy cvičíš</h2><div class="week7">${[[1, 'po'], [2, 'út'], [3, 'st'], [4, 'čt'], [5, 'pá'], [6, 'so'], [0, 'ne']].map(([k, n]) => `<button data-a="wd" data-v="${k}" aria-pressed="${S.days.includes(k)}">${n}</button>`).join('')}</div>
+      <div class="split glass"><b>${S.days.length}× týdně: ${SPLIT[S.days.length].name}</b><p>${SPLIT[S.days.length].why}</p>${tight() ? `<p class="hot">${tight()}</p>` : ''}</div>
       <label class="set" style="border:0">Odpočinek stejného svalu<select id="heal"><option value="2">48 hodin</option><option value="3" ${S.heal === 3 ? 'selected' : ''}>72 hodin</option></select></label>
       <h2>Záloha</h2><p class="soft">Data jsou jen v tomhle telefonu. Občas si je ulož.</p>
       <div class="btns"><button class="mini glass" data-a="export">Uložit zálohu</button><button class="mini glass" data-a="import">Obnovit ze zálohy</button><button class="mini glass" data-a="reset">Smazat všechna data</button></div>
@@ -611,15 +636,16 @@
       if (ready() > today() && !confirm(`Svaly se ještě zotavují, lepší je cvičit až ${when(ready())}\nPřesto přesunout na dnešek?`)) return;
       S.due = today(); S.moved = ''; save(); render();
     },
-    jump: () => { S.next = after(S.next); day = S.next; picked = null; const x = ready(); if (S.due < x) S.due = x; save(); render(); },
+    jump: () => { S.next = after(S.next); S.from = ''; day = S.next; picked = null; const x = ready(); if (S.due < x) S.due = x; save(); render(); },
     wd: v => {
       const k = +v, has = S.days.includes(k);
       if (has && S.days.length === 1) return;
       S.days = has ? S.days.filter(x => x !== k) : [...S.days, k];
+      S.from = S.from || S.next; S.next = moveTo(S.from, S); if (!S.cur) day = S.next; picked = null;
       const y = $('.page').scrollTop; replan(); save(); render(); $('.page').scrollTop = y;
     },
     pick: v => { keepScroll = $('.list').scrollTop; picked = v; render(); },
-    month4: () => openSheet(`<h1>Plán na 4 týdny</h1>${WEEKS.map((w, i) => `<h2 style="margin-top:20px">${i + 1}. ${w.name}</h2><p class="soft" style="margin-bottom:6px">${w.note}</p>${days.filter(d => PLAN[d].week === i + 1).map(d =>
+    month4: () => openSheet(`<h1>Plán na 4 týdny</h1><p class="soft" style="margin-top:6px"><b>${S.days.length}× týdně: ${SPLIT[S.days.length].name}.</b> ${SPLIT[S.days.length].why} Počet dní změníš v nastavení.</p>${WEEKS.map((w, i) => `<h2 style="margin-top:20px">${i + 1}. ${w.name}</h2><p class="soft" style="margin-bottom:6px">${w.note}</p>${listOf(S).filter(d => PLAN[d].week === i + 1).map(d =>
       `<button class="item ${d === day ? 'on' : ''}" data-a="choose" data-v="${d}"><b>${PLAN[d].title}</b><span>${d === S.next ? 'na řadě' : ''}</span></button>`).join('')}`).join('')}<p class="soft" style="margin:16px 0">Po čtvrtém týdnu začneš znovu od prvního, ale už s vyššími váhami.</p><button class="mini glass" data-a="close">Zavřít</button>`),
     choose: v => { closeSheet(); day = v; picked = null; render(); },
     peek, brief: id => openSheet(`${briefHtml(id)}<div class="btns"><button class="big glass" data-a="back">Zpět na trénink</button><button class="mini glass" data-a="see" data-v="${id}">Ukázat na postavě</button></div>`),
@@ -638,7 +664,7 @@
     leave: () => { closeSheet(); view = 'home'; day = S.cur.day; render(); },
     end: () => { closeSheet(); finish(); },
     import: () => $('#file').click(),
-    reset: () => { if (confirm('Opravdu smazat historii i nastavené váhy? Nejde to vrátit.')) { S = clean({}); day = days[0]; save(); view = 'home'; render(); } }
+    reset: () => { if (confirm('Opravdu smazat historii i nastavené váhy? Nejde to vrátit.')) { S = clean({}); day = S.next; save(); view = 'home'; render(); } }
   };
   document.addEventListener('click', e => {
     if (e.target === sheet) { closeSheet(); return; }

@@ -162,3 +162,7 @@ button.day:active,.tap:active,.row:active{background:rgba(255,255,255,.12)}
 .item b{min-width:0}
 #sheet .row small{display:block;font-weight:500;font-size:14px;color:var(--soft)}
 #sheet .row.on{background:rgba(255,255,255,.13);border-radius:16px;padding-left:10px;padding-right:10px}
+/* vysvětlení rozložení podle počtu dní */
+.split{border-radius:22px;padding:14px 16px;margin:14px 0 4px}
+.split p{margin-top:5px;color:var(--soft)}
+.split p.hot{color:#ffb27a}
