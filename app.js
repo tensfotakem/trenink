@@ -205,7 +205,7 @@
   function advice(it) {
     const o = offer(it), sets = lastSets(it.id);
     if (it.warm) return EX[it.id].target;
-    if (!sets) return !isKg(it) ? EX[it.id].target : Math.abs(strength(it.id) / preset(it.id) - 1) > 0.02 ? 'Odhad podle podobných cviků, klidně uprav.' : 'Nastav váhu, kterou zvládneš. Zapamatuju si ji.';
+    if (!sets) return !isKg(it) ? EX[it.id].target : Math.abs(strength(it.id) / preset(it.id) - 1) > 0.02 ? 'Odhad podle podobných cviků, uprav si ho.' : 'Nastav váhu, kterou zvládneš.';
     const m = isKg(it) ? measure(it, sets) : { w: sets[sets.length - 1].w, r: honest(sets.map(x => x.r)) };
     const was = `Minule ${isKg(it) ? fmt(m.w) + ' kg ' : ''}× ${m.r}${it.sec ? ' s' : ''}, dnes `.replace(/Minule × /, 'Minule ');
     if (it.easy) return was + 'schválně lehčeji.';
@@ -272,7 +272,10 @@
 
   // Volné místo pro postavu. iOS aplikaci po spuštění ještě zvětší, proto se měří znovu při každé změně výšky.
   function fit() {
-    const hole = $('.hole');
+    const hole = $('.hole'), panel = $('.panel'), head = $('header');
+    // panel i nadpis rostou podle textu, popisek a postava se jim přizpůsobí
+    if (panel) ui.style.setProperty('--panel', panel.offsetHeight + 'px');
+    if (head && view === 'home') ui.style.setProperty('--head', Math.round(head.getBoundingClientRect().bottom) + 'px');
     if (hole) { const b = hole.getBoundingClientRect(); stage.region = { top: b.top, height: b.height }; }
   }
   addEventListener('resize', fit);
@@ -348,7 +351,7 @@
     const pm = k => `<div class="pm"><button data-a="${k}" data-v="-1" aria-label="Ubrat">−</button><button data-a="${k}" data-v="1" aria-label="Přidat">+</button></div>`;
     const loadBox = isKg(it) ? `<div class="num"><strong>${fmt(c.load)}<small>kg</small></strong><p>${ex.one ? 'jedna činka' : 'každá činka'}</p>${pm('load')}</div>`
       : isBand(it) ? `<div class="num"><strong class="word">${BANDS[c.load]}</strong><p>guma</p>${pm('load')}</div>` : '';
-    ui.innerHTML = bar + cue + `<section class="panel glass"><div class="title"><div><h1>${ex.name}</h1><p class="soft">${advice(it)}</p></div>${alts.length > 1 ? `<button class="alt" data-a="alts" data-v="${c.i}" aria-label="Vybrat jiný cvik">⇄ ${alts.indexOf(it.id) + 1}/${alts.length}</button>` : ''}</div>
+    ui.innerHTML = bar + cue + `<section class="panel glass"><div class="title"><h1>${ex.name}</h1>${alts.length > 1 ? `<button class="alt" data-a="alts" data-v="${c.i}" aria-label="Vybrat jiný cvik">⇄ ${alts.indexOf(it.id) + 1}/${alts.length}</button>` : ''}</div><p class="soft">${advice(it)}</p>
       <div class="setline">${dots}<span>${label}</span></div>
       <div class="nums ${loadBox ? '' : 'solo'}">${loadBox}<div class="num"><strong id="reps">${c.reps}<small>${unit(it)}</small></strong><p>${it.sec ? 'sekund výdrž' : it.side ? 'na každou stranu' : plural(c.reps, 'opakování', 'opakování', 'opakování')}</p>${pm('reps')}</div></div>
       <button class="big glass" data-a="${it.sec ? 'hold' : 'done'}">${it.sec ? 'Spustit čas' : 'Hotovo'}</button></section>`;
