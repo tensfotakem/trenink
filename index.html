@@ -13,6 +13,11 @@
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" href="icon-180.png">
 <link rel="stylesheet" href="style.css">
+<style>
+/* iOS otevře aplikaci z plochy o výšku horní lišty kratší a dole nechá pruh. Kořen vysoký 100vh ji roztáhne na celý displej (chyba WebKitu 301108).
+   V běžné kartě prohlížeče by to bylo moc, proto jen v nainstalované aplikaci. */
+@media (display-mode:standalone),(display-mode:fullscreen){html,body{height:100vh!important}}
+</style>
 </head>
 <body>
 <div id="bg"></div>

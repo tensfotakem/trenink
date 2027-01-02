@@ -270,13 +270,18 @@
     return S.log.filter(l => l.t >= d.getTime()).length;
   }
 
+  // Volné místo pro postavu. iOS aplikaci po spuštění ještě zvětší, proto se měří znovu při každé změně výšky.
+  function fit() {
+    const hole = $('.hole');
+    if (hole) { const b = hole.getBoundingClientRect(); stage.region = { top: b.top, height: b.height }; }
+  }
+  addEventListener('resize', fit);
   function render() {
     clearInterval(timer);
     document.body.dataset.view = view === 'home' ? 'home' : view === 'work' ? 'work' : 'plain';
     roll();
     ({ home, work, calendar, history, settings })[view]();
-    const hole = $('.hole');
-    if (hole) { const b = hole.getBoundingClientRect(); stage.region = { top: b.top, height: b.height }; }
+    fit();
     if (saveFailed) ui.insertAdjacentHTML('beforeend', '<p class="soft" role="alert" style="position:absolute;top:var(--top);left:20px">Data se nedaří uložit.</p>');
   }
 
