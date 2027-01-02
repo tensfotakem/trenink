@@ -71,11 +71,15 @@
       const conv = l => l && 'ABC'.includes(l.day) ? { ...l, day: '1' + l.day } : l;
       o = { ...o, days: undefined, next: undefined, due: '', moved: '', cur: null, log: Array.isArray(o.log) ? o.log.map(conv) : [] };
     }
-    if (o.v !== 3) { // ve verzi 3 si čtvrtek (C) a pátek (D) vyměnily obsah
+    if (!(o.v >= 3)) { // ve verzi 3 si čtvrtek (C) a pátek (D) vyměnily obsah
       const swap = l => l && typeof l.day === 'string' ? { ...l, day: l.day.replace(/[CD]$/, x => x === 'C' ? 'D' : 'C') } : l;
       o = { ...o, log: Array.isArray(o.log) ? o.log.map(swap) : [], cur: swap(o.cur), next: typeof o.next === 'string' ? o.next.replace(/D$/, 'C') : o.next };
     }
-    const s = { v: 3, step: num(o.step, 0.5, 5, 2), sound: o.sound !== false, next: days.includes(o.next) ? o.next : days[0], ex: {}, log: [], cur: null };
+    const s = { v: 5, swap: {}, step: num(o.step, 0.5, 5, 2), sound: o.sound !== false, next: days.includes(o.next) ? o.next : days[0], ex: {}, log: [], cur: null };
+    for (const d of days) { // přehozené cviky: jen v rámci stejné skupiny
+      const w = o.swap && o.swap[d];
+      if (w && typeof w === 'object') PLAN[d].items.forEach((it, n) => { if (w[n] !== it.id && EX[it.id].alts.includes(w[n])) (s.swap[d] = s.swap[d] || {})[n] = w[n]; });
+    }
     const isDay = x => typeof x === 'string' && /^20\d\d-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(x);
     s.days = Array.isArray(o.days) ? [...new Set(o.days)].filter(x => Number.isInteger(x) && x >= 0 && x < 7) : [];
     if (!s.days.length) s.days = [1, 2, 4, 5];
@@ -86,7 +90,9 @@
     s.missed = Array.isArray(o.missed) ? o.missed.filter(isDay) : [];
     for (const id in EX) {
       const e = o.ex && o.ex[id];
-      if (e && typeof e === 'object') s.ex[id] = { kg: num(e.kg, 2, 24, undefined), band: num(e.band, 0, 2, undefined), lvl: Math.floor(num(e.lvl, 0, 20, 0)) };
+      if (!e || typeof e !== 'object') continue;
+      if (o.v !== 5) (s.redo = s.redo || {})[id] = { kg: num(e.kg, 2, 24, undefined), lvl: Math.floor(num(e.lvl, 0, 20, 0)) };
+      else s.ex[id] = { rm: EX[id].kin ? num(e.rm, 1, 60, undefined) : undefined, w: num(e.w, 2, 24, undefined), r: num(e.r, 1, 300, undefined), band: num(e.band, 0, 2, undefined) };
     }
     const sets = src => {
       const r = {};
@@ -103,7 +109,7 @@
       };
       for (const id in EX) { if (c.pain && c.pain[id]) s.cur.pain[id] = 1; if (c.skip && c.skip[id]) s.cur.skip[id] = 1; }
     }
-    if (s.cur && o.v !== 2 && o.v !== 3) { s.cur.s = 0; s.cur.rest = 0; s.stale = 1; } // plán se změnil, rozdělaný cvik začne znovu
+    if (s.cur && !(o.v >= 4)) { s.cur.s = 0; s.cur.rest = 0; s.stale = 1; } // plán se změnil, rozdělaný cvik začne znovu
     return s;
   }
   let S;
@@ -111,13 +117,84 @@
   let saveFailed = false;
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); saveFailed = false; } catch (e) { saveFailed = true; } };
 
+  // Tréninkový den i s cviky, které sis přehodil za jiné na stejnou partii. Platí do dokončení tréninku.
+  const itemsOf = d => PLAN[d].items.map((it, n) => S.swap[d] && S.swap[d][n] ? swapItem(d, n, S.swap[d][n]) : it);
+  const altsOf = (d, n) => { const used = itemsOf(d).filter((_, k) => k !== n).map(i => i.id); return EX[PLAN[d].items[n].id].alts.filter(id => !used.includes(id)); };
+  const logItems = l => Object.keys(l.sets).filter(id => l.sets[id].length).map(id => itemOf(id));
   const isKg = it => it.kg !== undefined, isBand = it => it.band !== undefined;
-  const loadOf = it => {
-    const e = S.ex[it.id] || {};
-    return isKg(it) ? snap((e.kg === undefined ? it.kg : e.kg) * it.f) : isBand(it) ? (e.band === undefined ? it.band : e.band) : null;
-  };
-  // úroveň v rozsahu opakování se přenáší mezi týdny, i když se rozsah mění
-  const repsOf = it => Math.min(it.hi, it.lo + ((S.ex[it.id] || {}).lvl || 0) * (it.sec ? 5 : 1));
+  // ---------- síla a progres ----------
+  // U činek se z odcvičených sérií odhaduje síla (Epleyho vzorec: váha × (1 + opakování / 30)).
+  // Z ní se pro každý trénink počítá váha i opakování podle rozsahu daného týdne. Výdrž: 3 sekundy = 1 opakování.
+  const per = it => it.sec ? 3 : 1, inc = it => it.sec ? 5 : 1;
+  const force = (w, r) => w * (1 + Math.min(25, r) / 30);
+  const honest = rs => Math.max(Math.min(...rs), Math.round(rs.reduce((a, b) => a + b, 0) / rs.length) - 2); // nejslabší série, ale jeden výpadek nerozhoduje
+  function measure(it, sets) {
+    const by = new Map(), last = sets[sets.length - 1].w;
+    for (const x of sets) by.set(x.w, [...(by.get(x.w) || []), x.r]);
+    let best = null;
+    for (const [w, rs] of by) {
+      if (rs.length < 2 && w !== last) continue; // jedna série, po které sis ubral/a, se nepočítá
+      const r = honest(rs), rm = force(w, r / per(it));
+      if (!best || rm > best.rm) best = { w, r, rm };
+    }
+    return best;
+  }
+  const preset = id => { const it = itemOf(id); return force(it.kg, it.lo / per(it)); };
+  // kolikrát silnější jsi proti výchozím vahám v dané skupině cviků
+  function factor(g, skip) {
+    const k = [];
+    for (const id of KIN[g] || []) {
+      if (id === skip) continue;
+      const live = S.cur && S.cur.done[id], m = live && live.length ? measure(itemOf(id), live).rm : (S.ex[id] || {}).rm;
+      if (m) k.push(m / preset(id));
+    }
+    return k.length ? k.reduce((a, b) => a + b, 0) / k.length : 0;
+  }
+  function strength(id) {
+    const e = S.ex[id], g = EX[id].kin;
+    if (e && e.rm) return e.rm;
+    const own = factor(g, id), far = own ? 0 : factor(NEAR[g]);
+    const k = own ? (own > 1 ? 1 + (own - 1) * 0.85 : own) : far ? 1 + (far - 1) * 0.5 : 1; // odhad je radši opatrnější
+    return preset(id) * Math.min(3, Math.max(0.3, k));
+  }
+  const known = id => !!(S.ex[id] && (S.ex[id].rm || S.ex[id].r));
+  function offer(it) {
+    const e = S.ex[it.id] || {}, q = per(it), n = inc(it);
+    if (!isKg(it)) {
+      const w = isBand(it) ? (e.band === undefined ? it.band : e.band) : null;
+      if (it.warm || !e.r) return { w, r: it.lo };
+      if (it.easy && w > 0) return { w: w - 1, r: it.lo }; // lehký týden: slabší guma
+      const r = it.easy ? Math.max(n, Math.round(e.r * 0.7 / n) * n) : Math.min(it.sec ? 90 : 30, e.r + n);
+      return { w, r };
+    }
+    const rm = strength(it.id), can = w => q * 30 * (rm / w - 1) + 0.01; // kolik opakování by to mělo jít
+    const list = []; for (let w = 2; w <= 24.001; w += S.step) list.push(w);
+    if (e.w && !list.includes(e.w)) { list.push(e.w); list.sort((a, b) => a - b); }
+    const most = (lo, f = 1) => list.filter(w => q * 30 * (rm * f / w - 1) + 0.01 >= lo).pop() || list[0];
+    if (it.easy) return { w: most(it.lo, 0.85), r: it.lo };
+    if (!e.rm) return { w: most(it.lo), r: it.lo };
+    const aim = w => Math.floor(can(w) / n) * n + n, tol = it.sec ? 5 : 2;
+    let w = e.w && aim(e.w) >= it.lo - tol && aim(e.w) <= it.hi ? e.w : most(it.lo), r = aim(w);
+    if (r > it.hi) { // rozsah je splněný: těžší činka, jakmile s ní zvládneš rozumný počet
+      const up = list[list.indexOf(w) + 1];
+      if (up && (aim(up) >= it.lo - tol || r > it.hi + (it.sec ? 20 : 6))) { w = up; r = aim(up); }
+    }
+    return { w, r: Math.min(it.sec ? 90 : 25, Math.max(it.sec ? 10 : 4, r)) };
+  }
+  const loadOf = it => offer(it).w, repsOf = it => offer(it).r;
+  const lastSets = id => { for (let i = S.log.length - 1; i >= 0; i--) if ((S.log[i].sets[id] || []).length) return S.log[i].sets[id]; };
+  // Jedna věta: co bylo minule a co s tím dnes.
+  function advice(it) {
+    const o = offer(it), sets = lastSets(it.id);
+    if (it.warm) return EX[it.id].target;
+    if (!sets) return !isKg(it) ? EX[it.id].target : Math.abs(strength(it.id) / preset(it.id) - 1) > 0.02 ? 'Odhad podle podobných cviků, klidně uprav.' : 'Nastav váhu, kterou zvládneš. Zapamatuju si ji.';
+    const m = isKg(it) ? measure(it, sets) : { w: sets[sets.length - 1].w, r: honest(sets.map(x => x.r)) };
+    const was = `Minule ${isKg(it) ? fmt(m.w) + ' kg ' : ''}× ${m.r}${it.sec ? ' s' : ''}, dnes `.replace(/Minule × /, 'Minule ');
+    if (it.easy) return was + 'schválně lehčeji.';
+    if (o.w > m.w) return was + 'přidej váhu.';
+    if (o.w < m.w) return was + (o.r > m.r ? 'lehčeji a víc opakování.' : 'uber váhu.');
+    return was + (o.r > m.r ? it.sec ? 'vydrž déle.' : 'zkus víc opakování.' : 'zopakuj to.');
+  }
   const loadText = (it, l) => isKg(it) ? (EX[it.id].one ? '' : '2× ') + fmt(l) + ' kg' : isBand(it) ? BANDS[l] + ' guma' : 'Vlastní váha';
   const unit = it => it.sec ? 's' : '×';
   const total = it => it.sets + (it.prep ? 1 : 0);
@@ -149,16 +226,22 @@
 
   // ---------- obrazovky ----------
   const stage = new Stage($('#stage'));
-  // Pokyny k technice se střídají, vždy po dvou předvedených opakováních.
-  let shown = 0;
+  // Během cviku se střídají krátké připomínky: nastavení těla, provedení a kde to má být cítit.
+  const hints = ex => {
+    const b = ex.brief, c = ex.cues;
+    if (!b) return c;
+    const t = Object.entries(b.body).map(([k, v]) => `<b>${k}:</b> ${v}`);
+    return [t[0], t[1], c[0], t[2], t[3], c[1], `<b>Pomůcka:</b> ${b.tip}`, c[2], `<b>Cítíš to:</b> ${b.feel}`, t[4]].filter(Boolean);
+  };
+  let hint = { ex: null, n: 0, t: 0 };
   setInterval(() => {
     const el = $('#cue');
-    if (!el || !stage.ex) { shown = 0; return; }
-    const loop = stage.ex.frames.reduce((x, f) => x + f[1], 0), n = Math.floor(stage.time / (loop * 2)) % stage.ex.cues.length;
-    if (n === shown && el.textContent) return;
-    shown = n; el.classList.add('swap');
-    setTimeout(() => { if (el.isConnected) { el.textContent = stage.ex.cues[n]; el.classList.remove('swap'); } }, 220);
-  }, 400);
+    if (!el || !stage.ex || !sheet.hidden) return;
+    if (Date.now() - hint.t < 5500) return;
+    const list = hints(stage.ex);
+    hint.n = (hint.n + 1) % list.length; hint.t = Date.now(); el.classList.add('swap');
+    setTimeout(() => { if (el.isConnected) { el.innerHTML = hints(stage.ex)[hint.n]; el.classList.remove('swap'); } }, 220);
+  }, 300);
   let view = 'home', day = S.cur ? S.cur.day : S.next, picked = null, hold = 0, timer = null;
   const ICON = {"home": "<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M3 9.5v5M6 7v10M18 7v10M21 9.5v5M6 12h12\"/></svg>", "calendar": "<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><rect x=\"4\" y=\"5.5\" width=\"16\" height=\"14.5\" rx=\"3.5\"/><path d=\"M4 10.5h16M8.5 3.5v4M15.5 3.5v4\"/></svg>", "history": "<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M5 19v-6M12 19V5M19 19v-9\"/></svg>", "settings": "<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M4 8h9M19 8h1M4 16h1M11 16h9\"/><circle cx=\"16\" cy=\"8\" r=\"2.6\"/><circle cx=\"8\" cy=\"16\" r=\"2.6\"/></svg>"};
   const tabs = on => `<nav class="tabs glass">${[['home', 'Trénink'], ['calendar', 'Kalendář'], ['history', 'Historie'], ['settings', 'Nastavení']]
@@ -181,7 +264,7 @@
 
   function home() {
     keepAwake(false);
-    const p = PLAN[day], items = p.items, n = weekCount(), t = today();
+    const p = PLAN[day], items = itemsOf(day), n = weekCount(), t = today();
     if (!picked || !items.some(i => i.id === picked)) picked = items.find(i => !i.warm).id;
     const it = items.find(i => i.id === picked);
     stage.show(EX[picked], isKg(it) ? loadOf(it) : 8);
@@ -189,15 +272,15 @@
     ui.innerHTML = `
       <header class="head"><div><h1>${p.title}</h1><p class="soft">${sub}</p></div>
         <div class="week" role="img" aria-label="Tento týden ${n} ze ${S.days.length} tréninků">${S.days.map((_, i) => `<i class="${i < n ? 'on' : ''}"></i>`).join('')}</div></header><div class="hole"></div>
-      <section class="homebody"><div class="list glass">${items.map(i => `
-        <button class="item ${i.id === picked ? 'on' : ''}" data-a="pick" data-v="${i.id}"><b>${EX[i.id].name}</b><span>${i.warm ? 'rozcvička' : `${i.sets} × ${repsOf(i)}${i.sec ? ' s' : ''}${isKg(i) ? ', ' + fmt(loadOf(i)) + ' kg' : ''}`}</span></button>`).join('')}</div>
+      <section class="homebody"><div class="list glass">${items.map((i, n) => `
+        <button class="item ${i.id === picked ? 'on' : ''}" data-a="pick" data-v="${i.id}" data-n="${n}"><b>${EX[i.id].name}</b><span>${i.warm ? 'rozcvička' : `${i.sets} × ${repsOf(i)}${i.sec ? ' s' : ''}${isKg(i) ? ', ' + fmt(loadOf(i)) + ' kg' : ''}`}</span>${i.id === picked && altsOf(day, n).length > 1 ? `<i class="alt" role="button" aria-label="Vybrat jiný cvik" data-a="alts" data-v="${n}">⇄</i>` : ''}</button>`).join('')}</div>
         <div class="duo"><button class="mini glass" data-a="month4">Plán</button>
         <button class="big glass" data-a="start">${S.cur && S.cur.day === day ? 'Pokračovat' : 'Začít trénink'}</button></div></section>${tabs('home')}`;
     if (keepScroll) { $('.list').scrollTop = keepScroll; keepScroll = 0; }
   }
   let keepScroll = 0;
 
-  const item = () => PLAN[S.cur.day].items[S.cur.i];
+  const item = () => itemsOf(S.cur.day)[S.cur.i];
   const refit = () => { if (S.stale) { delete S.stale; delete S.cur.done[item().id]; loadSet(); } };
   const isPrep = () => !!item().prep && S.cur.s === 0;
   function loadSet() {
@@ -218,11 +301,12 @@
 
   function work() {
     keepAwake(true);
-    const c = S.cur, it = item(), ex = EX[it.id], items = PLAN[c.day].items;
+    const c = S.cur, it = item(), ex = EX[it.id], items = itemsOf(c.day), alts = altsOf(c.day, c.i);
     stage.show(ex, isKg(it) ? c.load : 8);
+    if (hint.ex !== ex) hint = { ex, n: 0, t: Date.now() };
     const bar = `<div class="bar"><button class="glass" data-a="quit" aria-label="Zavřít trénink">×</button><div class="prog" role="img" aria-label="Cvik ${c.i + 1} z ${items.length}">${items.map((x, k) =>
-      `<i style="--p:${k < c.i ? 100 : k === c.i ? Math.round(c.s / total(x) * 100) : 0}%"></i>`).join('')}</div><button class="glass" data-a="info" aria-label="Technika cviku">?</button></div>`;
-    const cue = `<div class="hole"></div><p class="cue glass" id="cue">${ex.cues[0]}</p>`;
+      `<i style="--p:${k < c.i ? 100 : k === c.i ? Math.round(c.s / total(x) * 100) : 0}%"></i>`).join('')}</div><button class="glass" data-a="info" aria-label="Brief ke cviku">?</button></div>`;
+    const cue = `<div class="hole"></div><button class="cue glass" data-a="info" id="cue">${hints(ex)[hint.n]}</button>`;
     const resting = c.rest > Date.now();
     if (resting) {
       ui.innerHTML = bar + cue + `<section class="panel glass"><p style="font-weight:650">Pauza</p><div class="count" id="cnt" role="timer"></div>
@@ -241,7 +325,7 @@
     const pm = k => `<div class="pm"><button data-a="${k}" data-v="-1" aria-label="Ubrat">−</button><button data-a="${k}" data-v="1" aria-label="Přidat">+</button></div>`;
     const loadBox = isKg(it) ? `<div class="num"><strong>${fmt(c.load)}<small>kg</small></strong><p>${ex.one ? 'jedna činka' : 'každá činka'}</p>${pm('load')}</div>`
       : isBand(it) ? `<div class="num"><strong class="word">${BANDS[c.load]}</strong><p>guma</p>${pm('load')}</div>` : '';
-    ui.innerHTML = bar + cue + `<section class="panel glass"><div class="title"><div><h1>${ex.name}</h1><p class="soft">${ex.target}</p></div></div>
+    ui.innerHTML = bar + cue + `<section class="panel glass"><div class="title"><div><h1>${ex.name}</h1><p class="soft">${advice(it)}</p></div>${alts.length > 1 ? `<button class="alt" data-a="alts" data-v="${c.i}" aria-label="Vybrat jiný cvik">⇄ ${alts.indexOf(it.id) + 1}/${alts.length}</button>` : ''}</div>
       <div class="setline">${dots}<span>${label}</span></div>
       <div class="nums ${loadBox ? '' : 'solo'}">${loadBox}<div class="num"><strong id="reps">${c.reps}<small>${unit(it)}</small></strong><p>${it.sec ? 'sekund výdrž' : it.side ? 'na každou stranu' : plural(c.reps, 'opakování', 'opakování', 'opakování')}</p>${pm('reps')}</div></div>
       <button class="big glass" data-a="${it.sec ? 'hold' : 'done'}">${it.sec ? 'Spustit čas' : 'Hotovo'}</button></section>`;
@@ -274,71 +358,114 @@
     c.s++;
     if (c.s >= total(it)) { nextEx(it.rest); return; }
     loadSet();
-    if (!wasPrep) c.load = kept.load; // ručně změněná zátěž platí i pro další série
+    if (!wasPrep) { c.load = kept.load; c.reps = kept.reps; } // ručně změněná zátěž i opakování platí i pro další série
     rest(wasPrep ? 45 : it.rest);
   }
   function nextEx(r) {
     const c = S.cur;
-    if (c.i + 1 >= PLAN[c.day].items.length) { finish(); return; }
+    if (c.i + 1 >= itemsOf(c.day).length) { finish(); return; }
     c.i++; c.s = 0; loadSet(); rest(r);
   }
   function rest(sec) { S.cur.restLen = sec; S.cur.rest = sec ? Date.now() + sec * 1000 : 0; save(); render(); }
 
-  // Dvojitá progrese: nejdřív přibývají opakování, na horní hranici se zvedne základní váha.
+  // Zapíše, co ses při cviku naučil/a o své síle. Vrací true, když se další nabídka mění.
   function progress(it, sets, pain) {
-    const old = S.ex[it.id] || {}, shown = loadOf(it), e = { lvl: old.lvl || 0 };
-    if (isKg(it)) e.kg = old.kg === undefined ? it.kg : old.kg;
-    if (isBand(it)) e.band = shown;
-    let msg = '';
-    const lighter = n => { if (isKg(it)) e.kg = Math.max(2, e.kg - n * S.step); };
+    const old = S.ex[it.id] || {}, kg = isKg(it);
     if (pain) {
-      e.lvl = 0; lighter(2);
-      const could = isKg(it) ? e.kg < (old.kg === undefined ? it.kg : old.kg) : isBand(it) && shown > 0;
-      if (isBand(it)) e.band = Math.max(0, shown - 1);
-      msg = could ? 'příště lehčeji' : 'příště opatrně, nebo vynech';
-    } else if (sets && sets.length) {
-      const min = Math.min(...sets.map(x => x.r)), w = Math.min(...sets.map(x => x.w)), full = sets.length >= it.sets;
-      if (it.easy) return ''; // odlehčený týden nic neposouvá
-      if (isKg(it) && w !== shown) e.kg = Math.min(24, Math.max(2, e.kg + w - shown)); // ručně změněná váha
-      if (isBand(it)) e.band = w;
-      if (full && min >= it.hi) {
-        if (isKg(it) && e.kg + S.step <= 24) { e.kg += S.step; e.lvl = 0; msg = `přidáš ${fmt(S.step)} kg`; }
-        else if (isBand(it) && w < 1) { e.band = w + 1; e.lvl = 0; msg = `${BANDS[e.band].toLowerCase()} guma`; }
-        else msg = 'na maximu, drž techniku';
-      } else if (full && min >= repsOf(it)) { e.lvl = Math.min(20, e.lvl + 1); msg = it.sec ? '+5 sekund' : '+1 opakování'; }
-      else if (min < it.lo) { e.lvl = 0; if (Math.max(...sets.map(x => x.r)) < it.lo && isKg(it)) { lighter(1); msg = `ubereš ${fmt(S.step)} kg`; } }
-    } else return '';
-    S.ex[it.id] = e;
-    return msg;
+      S.ex[it.id] = kg ? { rm: strength(it.id) * 0.85 } : { r: Math.max(inc(it), Math.round((old.r || it.lo) * 0.7 / inc(it)) * inc(it)), ...(isBand(it) ? { band: Math.max(0, loadOf(it) - 1) } : {}) };
+      return true;
+    }
+    if (!sets || !sets.length) return false;
+    if (kg) {
+      const m = measure(it, sets), shown = loadOf(it);
+      let rm = m.rm;
+      if (it.easy) { if (rm <= strength(it.id)) return known(it.id); } // odlehčený týden sílu nesnižuje
+      else if (old.rm && rm < old.rm && m.w >= shown) rm = (rm + old.rm) / 2; // jeden slabší den nic neznamená
+      if (old.rm && rm > old.rm) { // zesílil/a jsi: část zlepšení dostanou i příbuzné cviky
+        const g = 1 + Math.min(0.05, (rm / old.rm - 1) / 2);
+        for (const id of KIN[EX[it.id].kin]) if (id !== it.id && S.ex[id] && S.ex[id].rm) S.ex[id] = { ...S.ex[id], rm: S.ex[id].rm * g };
+      }
+      S.ex[it.id] = { rm, w: m.w };
+      return true;
+    }
+    const w = sets[sets.length - 1].w, same = !isBand(it) || w === loadOf(it);
+    let r = honest(sets.filter(x => x.w === w).map(x => x.r));
+    if (it.easy) r = Math.max(r, old.r || 0);
+    else if (same && old.r > r) r = Math.round((r + old.r) / 2 / inc(it)) * inc(it);
+    S.ex[it.id] = isBand(it) ? (r >= it.hi && w < 1 ? { band: w + 1, r: it.lo - 1 } : { band: w, r }) : { r };
+    return true;
   }
+  // Nejbližší trénink v plánu, kde se cvik zase objeví.
+  function nextTime(id) {
+    for (let d = S.next, k = 0; k < days.length; k++, d = after(d)) { const it = PLAN[d].items.find(i => i.id === id); if (it) return it; }
+    return itemOf(id);
+  }
+  // Data ze starší verze: síla se dopočítá z historie.
+  function relearn() {
+    if (!S.redo) return;
+    const e = S.redo; delete S.redo; const cur = S.cur; S.cur = null;
+    for (const id in e) if (e[id].kg && EX[id].kin) S.ex[id] = { rm: force(e[id].kg, (itemOf(id).lo + e[id].lvl) / per(itemOf(id))) };
+    for (const l of S.log) for (const it of logItems(l)) progress(itemOf(it.id, PLAN[l.day].week - 1), l.sets[it.id]);
+    S.cur = cur; save();
+  }
+  relearn();
 
   function finish() {
     const c = S.cur, rows = [];
-    for (const it of PLAN[c.day].items) {
-      if (it.warm) continue;
-      const msg = progress(it, c.done[it.id], c.pain[it.id]);
-      if (msg) rows.push([EX[it.id].name, msg]);
-    }
+    const list = itemsOf(c.day).filter(it => !it.warm);
+    // náročný = něco bolelo, nebo aspoň dva cviky vyšly výrazně hůř, než na co máš
+    const weak = list.filter(it => {
+      const d = c.done[it.id], e = S.ex[it.id];
+      if (!d || !e || it.easy) return false;
+      return e.rm ? measure(it, d).rm < e.rm * 0.9 : e.r && honest(d.map(x => x.r)) < e.r * 0.75;
+    }).length;
+    const moved = list.filter(it => progress(it, c.done[it.id], c.pain[it.id]));
     const count = Object.values(c.done).reduce((s, x) => s + x.length, 0);
     const min = Math.min(600, Math.round((Date.now() - c.t) / 60000));
     if (count) {
-      // náročný = něco bolelo, nebo aspoň dva cviky nedosáhly spodní hranice opakování
-      const weak = PLAN[c.day].items.filter(it => c.done[it.id] && c.done[it.id].some(x => x.r < it.lo)).length;
       const entry = { t: Date.now(), day: c.day, min, hard: weak > 1 || Object.keys(c.pain).length > 0, sets: c.done };
       S.log.push(entry);
       S.next = after(c.day);
       Object.assign(S, advance(S.slot || today(), S.next, past())); S.moved = '';
     }
-    S.cur = null; day = S.next; picked = null; view = 'home'; save(); render();
+    delete S.swap[c.day]; S.cur = null;
+    for (const it of moved) { const x = nextTime(it.id), o = offer(x); rows.push([EX[it.id].name, `${isKg(x) ? fmt(o.w) + ' kg ' : isBand(x) ? BANDS[o.w].toLowerCase() + ' guma ' : ''}× ${o.r}${x.sec ? ' s' : ''}`.replace(/^× /, x.sec ? '' : '× ')]); }
+    day = S.next; picked = null; view = 'home'; save(); render();
     if (count) openSheet(`<h1>Hotovo, dobrá práce</h1><p class="soft" style="margin-top:6px">${count} ${plural(count, 'série', 'série', 'sérií')} za ${min} min. Další je ${PLAN[S.next].title.toLowerCase()}, ${when(S.due)}${lastLog().hard ? '<br>Dnešek byl náročný, stejné svaly proto dostanou o den volna víc.' : ''}</p>${rows.length ? '<h2 style="margin-top:18px">Příště</h2>' : ''}
       <div style="margin:8px 0 18px">${rows.map(r => `<div class="grow"><b>${r[0]}</b><span>${r[1]}</span></div>`).join('')}</div><button class="big glass" data-a="close">Zavřít</button>`);
   }
 
   function info() {
-    const it = item(), ex = EX[it.id];
-    openSheet(`<h1>${ex.name}</h1>${ex.setup ? `<p style="margin-top:10px">${ex.setup}</p>` : ''}<ol>${ex.cues.map(x => `<li>${x}</li>`).join('')}</ol>
-      <p class="watch"><b>Pozor:</b> ${ex.watch}</p><div class="btns"><button class="big glass" data-a="close">Rozumím</button>
+    const it = item();
+    openSheet(`${briefHtml(it.id)}<div class="btns"><button class="big glass" data-a="close">Rozumím</button>
       <button class="mini glass" data-a="skip">Přeskočit cvik</button>${it.warm ? '' : '<button class="mini glass" data-a="pain">Bolí mě to, ukončit cvik</button>'}</div>`);
+  }
+  function briefHtml(id) {
+    const ex = EX[id], b = ex.brief;
+    return `<h1>${ex.name}</h1><p class="soft" style="margin-top:4px">${ex.target}</p>
+      ${ex.setup ? `<p style="margin-top:12px">${ex.setup}</p>` : ''}
+      ${b ? `<h2>Nastav tělo</h2><dl>${Object.entries(b.body).map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl>` : ''}
+      <h2>Proveď</h2><ol>${ex.cues.map(x => `<li>${x}</li>`).join('')}</ol>
+      ${b ? `<h2>Pomůcka</h2><p>${b.tip}</p><h2>Kde to máš cítit</h2><p>${b.feel}</p><p class="soft" style="margin-top:4px">${b.not}</p>` : ''}
+      <p class="watch"><b>Pozor:</b> ${ex.watch}</p>`;
+  }
+
+  // ---------- náhled tréninku z kalendáře ----------
+  const dose = i => i.warm ? 'rozcvička' : `${i.sets} × ${repsOf(i)}${i.sec ? ' s' : ''}${isKg(i) ? ', ' + fmt(loadOf(i)) + ' kg' : isBand(i) ? ', ' + BANDS[loadOf(i)].toLowerCase() + ' guma' : ''}`;
+  const logOn = x => S.log.filter(l => iso(new Date(l.t)) === x).pop();
+  let open = null; // { date, day } právě otevřeného tréninku
+  function peek(x) {
+    const l = logOn(x), p = l || upcoming(110).find(q => q.date === x);
+    if (!p) return;
+    open = { date: x, day: p.day };
+    const w = PLAN[p.day], items = l ? logItems(l) : itemsOf(p.day);
+    const min = Math.round(items.reduce((s, i) => s + i.sets * ((i.side ? 2 : 1) * (i.sec ? i.lo : i.lo * 4) + i.rest), 0) / 60);
+    const text = i => l ? `${isKg(i) ? fmt(Math.max(...l.sets[i.id].map(s => s.w))) + ' kg, ' : ''}${l.sets[i.id].map(s => s.r).join(', ')}${i.sec ? ' s' : ''}` : dose(i);
+    const d = near(x);
+    openSheet(`<h1>${w.title}</h1><p class="soft" style="margin:4px 0 12px">${d[0].toUpperCase() + d.slice(1)}, ${w.week}. týden: ${WEEKS[w.week - 1].name}<br>${l ? `Hotovo za ${l.min} min` : `Asi ${min} minut`}</p>
+      ${items.map(i => `<button class="item row" data-a="brief" data-v="${i.id}"><b>${EX[i.id].name}</b><span>${text(i)}</span></button>`).join('')}
+      <p class="soft" style="margin:12px 0 16px">${l ? '' : 'Váhy a opakování jsou podle toho, jak cvičíš teď, do té doby se můžou zvýšit. '}Klepni na cvik a uvidíš brief.</p>
+      <div class="btns">${!l && p.day === S.next && !S.cur ? '<button class="big glass" data-a="startnext">Začít tenhle trénink</button>' : ''}<button class="mini glass" data-a="close">Zavřít</button></div>`);
   }
 
   let month = null;
@@ -352,24 +479,27 @@
     const cells = Array.from({ length: n }, (_, i) => {
       const x = m + '-' + String(i + 1).padStart(2, '0'), d = done[x], p = !d && planned[x], miss = !d && !p && S.missed.includes(x);
       const what = d ? `hotovo: ${PLAN[d].title}` : p ? `v plánu: ${PLAN[p].title}` : miss ? 'vynecháno' : 'volno';
-      return `<div class="day ${x === t ? 'today' : ''}" ${i ? '' : `style="grid-column:${lead + 1}"`} role="img" aria-label="${say(x)}, ${what}"><span>${i + 1}</span><b class="${d ? 'done' : p ? 'plan' : miss ? 'miss' : ''}">${d || p ? PLAN[d || p].letter : miss ? '×' : ''}</b></div>`;
+      const tag = d || p ? 'button' : 'div';
+      return `<${tag} class="day ${x === t ? 'today' : ''}" ${i ? '' : `style="grid-column:${lead + 1}"`} ${d || p ? `data-a="peek" data-v="${x}"` : 'role="img"'} aria-label="${say(x)}, ${what}"><span>${i + 1}</span><b class="${d ? 'done' : p ? 'plan' : miss ? 'miss' : ''}">${d || p ? PLAN[d || p].letter : miss ? '×' : ''}</b></${tag}>`;
     }).join('');
     const name = toDate(first).toLocaleDateString('cs-CZ', { month: 'long', year: 'numeric' });
     ui.innerHTML = `<div class="page"><h1>Kalendář</h1>
       <div class="cal glass"><div class="calhead"><button data-a="month" data-v="-1" aria-label="Předchozí měsíc">‹</button><b>${name}</b><button data-a="month" data-v="1" aria-label="Další měsíc">›</button></div>
       <div class="grid">${['po', 'út', 'st', 'čt', 'pá', 'so', 'ne'].map(d => `<i>${d}</i>`).join('')}${cells}</div>
       <p class="key"><b class="done"></b>hotovo <b class="plan"></b>v plánu <b class="miss">×</b>vynecháno</p></div>
-      <h2>Co tě čeká</h2>${plan.slice(0, 6).map(p => `<div class="grow"><b>${near(p.date)[0].toUpperCase() + near(p.date).slice(1)}</b><span>${PLAN[p.day].letter}, ${PLAN[p.day].week}. týden</span><span class="soft">${PLAN[p.day].title}</span></div>`).join('')}
+      <p class="soft" style="margin-top:12px">Klepni na trénink a uvidíš, které cviky tě čekají.</p>
+      <h2>Co tě čeká</h2>${plan.slice(0, 6).map(p => `<button class="grow tap" data-a="peek" data-v="${p.date}"><b>${near(p.date)[0].toUpperCase() + near(p.date).slice(1)}</b><span>${PLAN[p.day].letter}, ${PLAN[p.day].week}. týden</span><span class="soft">${PLAN[p.day].title}</span></button>`).join('')}
       <div class="btns"><button class="mini glass" data-a="shift">Posunout nejbližší trénink o den</button>${S.due > t ? '<button class="mini glass" data-a="now">Přesunout ho na dnešek</button>' : ''}<button class="mini glass" data-a="jump">Vynechat nejbližší trénink</button></div>
       <p class="soft" style="margin-top:14px">Když trénink nestihneš, přesune se sám. Další se posunou, jen když by stejné svaly neměly dost času na regeneraci. Obvyklé dny změníš v nastavení.</p></div>${tabs('calendar')}`;
   }
 
   function history() { keepAwake(false);
     const grow = [], seen = new Set();
-    for (const d of days) for (const it of PLAN[d].items) {
-      if (it.warm || seen.has(it.id)) continue;
+    for (const it of S.log.flatMap(logItems)) {
+      if (seen.has(it.id)) continue;
       seen.add(it.id);
-      const h = S.log.filter(l => l.sets[it.id] && l.sets[it.id].length).map(l => l.sets[it.id]);
+      const had = S.log.filter(l => l.sets[it.id] && l.sets[it.id].length), full = had.filter(l => !WEEKS[PLAN[l.day].week - 1].easy);
+      const h = (full.length ? full : had).map(l => l.sets[it.id]); // lehký týden by vypadal jako zhoršení
       if (!h.length) continue;
       const top = x => isKg(it) ? fmt(Math.max(...x.map(s => s.w))) + ' kg' : Math.max(...x.map(s => s.r)) + ' ' + unit(it);
       const a = top(h[0]), b = top(h[h.length - 1]);
@@ -378,7 +508,7 @@
     ui.innerHTML = `<div class="page"><h1>Historie</h1>${S.log.length ? '' : '<p>Zatím tu nic není. Po prvním tréninku tu uvidíš váhy, opakování a jak se zlepšuješ.</p>'}
       ${grow.length ? '<h2>Od začátku do teď</h2>' + grow.join('') + '<h2>Tréninky</h2>' : ''}
       ${S.log.slice(-60).reverse().map(l => `<div class="log"><b>${PLAN[l.day].title}, ${esc(new Date(l.t).toLocaleDateString('cs-CZ', { weekday: 'long', day: 'numeric', month: 'numeric' }))}</b><p>${label(l.day)}, ${l.min} min</p>
-        ${PLAN[l.day].items.filter(i => l.sets[i.id] && l.sets[i.id].length).map(i => `<p>${EX[i.id].name}: ${isKg(i) ? fmt(Math.max(...l.sets[i.id].map(s => s.w))) + ' kg, ' : ''}${l.sets[i.id].map(s => s.r).join(', ')} ${i.sec ? 's' : 'opak.'}</p>`).join('')}</div>`).join('')}</div>${tabs('history')}`;
+        ${logItems(l).map(i => `<p>${EX[i.id].name}: ${isKg(i) ? fmt(Math.max(...l.sets[i.id].map(s => s.w))) + ' kg, ' : ''}${l.sets[i.id].map(s => s.r).join(', ')} ${i.sec ? 's' : 'opak.'}</p>`).join('')}</div>`).join('')}</div>${tabs('history')}`;
   }
 
   function settings() { keepAwake(false);
@@ -401,7 +531,7 @@
         const o = JSON.parse(await f.text());
         if (!o || !Array.isArray(o.log)) throw 0;
         if (!confirm('Nahradit současná data zálohou?')) return;
-        S = clean(o); refit(); day = S.cur ? S.cur.day : S.next; save(); view = 'history'; render();
+        S = clean(o); relearn(); refit(); day = S.cur ? S.cur.day : S.next; save(); view = 'history'; render();
       } catch (err) { alert('Tenhle soubor není záloha z této aplikace.'); }
     };
   }
@@ -417,7 +547,63 @@
   function openSheet(html) { sheet.innerHTML = `<div class="glass" role="dialog" aria-modal="true">${html}</div>`; sheet.hidden = false; }
   const closeSheet = () => { sheet.hidden = true; sheet.innerHTML = ''; };
 
+  // ---------- přehození cviku za jiný na stejnou partii ----------
+  function swapTo(d, n, id) {
+    const old = itemsOf(d)[n].id;
+    if (id === old) return;
+    const w = S.swap[d] = S.swap[d] || {};
+    if (id === PLAN[d].items[n].id) delete w[n]; else w[n] = id;
+    const c = S.cur;
+    if (c && c.day === d && c.i === n) { // hotové série se počítají i po přehození
+      const it = item(), n0 = altsOf(d, n).reduce((s, k) => s + (c.done[k] || []).length, 0);
+      c.s = n0 ? Math.min(total(it) - 1, n0 + (it.prep ? 1 : 0)) : 0; loadSet();
+    }
+    if (view === 'home') picked = id;
+    save();
+  }
+  function step(d, n, dir) { const a = altsOf(d, n), i = a.indexOf(itemsOf(d)[n].id); swapTo(d, n, a[(i + dir + a.length) % a.length]); }
+  // Přejetí prstem doleva nebo doprava po kartě cviku (při cvičení) nebo po řádku v seznamu.
+  let drag = null, mute = 0;
+  document.addEventListener('pointerdown', e => {
+    const el = e.target.closest('.panel, .list .item');
+    if (!el || hold || !e.isPrimary) return;
+    const d = view === 'work' ? S.cur.day : day, n = view === 'work' ? S.cur.i : +el.dataset.n;
+    if (altsOf(d, n).length > 1) drag = { el, d, n, x: e.clientX, y: e.clientY, dx: 0, on: false, id: e.pointerId };
+  });
+  document.addEventListener('pointermove', e => {
+    if (!drag || e.pointerId !== drag.id) return;
+    const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+    if (!drag.on) {
+      if (Math.abs(dy) > 10 && Math.abs(dy) > Math.abs(dx)) { drag = null; return; }
+      if (Math.abs(dx) < 12) return;
+      if (!drag.el.isConnected) { drag = null; return; }
+      drag.on = true; drag.el.style.transition = 'none';
+    }
+    drag.dx = dx; drag.el.style.transform = `translateX(${dx}px)`; drag.el.style.opacity = Math.max(0.25, 1 - Math.abs(dx) / 260);
+  });
+  const drop = e => {
+    if (!drag || e.pointerId !== drag.id) return;
+    const g = drag; drag = null;
+    if (!g.on) return;
+    mute = Date.now() + 350;
+    const go = e.type === 'pointerup' && Math.abs(g.dx) > 56 && g.el.isConnected, dir = g.dx < 0 ? 1 : -1;
+    if (!go) { g.el.style.transition = 'transform .25s, opacity .25s'; g.el.style.transform = ''; g.el.style.opacity = ''; return; }
+    const top = $('.list') ? $('.list').scrollTop : 0;
+    step(g.d, g.n, dir); keepScroll = top; render();
+    const el = view === 'work' ? $('.panel') : ui.querySelector(`.item[data-n="${g.n}"]`);
+    if (el) el.animate([{ transform: `translateX(${dir * 90}px)`, opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 260, easing: 'cubic-bezier(.2,.8,.2,1)' });
+  };
+  document.addEventListener('pointerup', drop);
+  document.addEventListener('pointercancel', drop);
+  function alts(v) {
+    const d = view === 'work' ? S.cur.day : day, n = +v, now = itemsOf(d)[n].id, own = PLAN[d].items[n].id;
+    openSheet(`<h1>${EX[own].fam}</h1><p class="soft" style="margin:4px 0 12px">Vyber jiný cvik na stejnou partii. Platí jen pro tenhle trénink.</p>
+      ${altsOf(d, n).map(id => { const i = id === own ? PLAN[d].items[n] : swapItem(d, n, id); return `<button class="item row ${id === now ? 'on' : ''}" data-a="swap" data-v="${n} ${id}"><b>${EX[id].name}<small>${EX[id].needs}${id === own ? ', podle plánu' : ''}</small></b><span>${dose(i)}</span></button>`; }).join('')}
+      <div class="btns" style="margin-top:16px"><button class="mini glass" data-a="close">Zavřít</button></div>`);
+  }
+
   const actions = {
+    alts, swap: v => { const [n, id] = v.split(' '); closeSheet(); if ($('.list')) keepScroll = $('.list').scrollTop; swapTo(view === 'work' ? S.cur.day : day, +n, id); render(); },
     tab: v => { view = v; month = null; if (v === 'home' && !S.cur) day = S.next; render(); },
     month: v => { const d = toDate((month || today().slice(0, 7)) + '-01'); d.setMonth(d.getMonth() + +v); month = iso(d).slice(0, 7); render(); },
     shift: () => { S.due = plus(S.due, 1); S.moved = ''; save(); render(); },
@@ -436,6 +622,10 @@
     month4: () => openSheet(`<h1>Plán na 4 týdny</h1>${WEEKS.map((w, i) => `<h2 style="margin-top:20px">${i + 1}. ${w.name}</h2><p class="soft" style="margin-bottom:6px">${w.note}</p>${days.filter(d => PLAN[d].week === i + 1).map(d =>
       `<button class="item ${d === day ? 'on' : ''}" data-a="choose" data-v="${d}"><b>${PLAN[d].title}</b><span>${d === S.next ? 'na řadě' : ''}</span></button>`).join('')}`).join('')}<p class="soft" style="margin:16px 0">Po čtvrtém týdnu začneš znovu od prvního, ale už s vyššími váhami.</p><button class="mini glass" data-a="close">Zavřít</button>`),
     choose: v => { closeSheet(); day = v; picked = null; render(); },
+    peek, brief: id => openSheet(`${briefHtml(id)}<div class="btns"><button class="big glass" data-a="back">Zpět na trénink</button><button class="mini glass" data-a="see" data-v="${id}">Ukázat na postavě</button></div>`),
+    back: () => peek(open.date),
+    see: id => { closeSheet(); day = open.day; picked = id; view = 'home'; render(); const el = $('.item.on'); if (el) el.scrollIntoView({ block: 'nearest' }); },
+    startnext: () => { closeSheet(); day = S.next; picked = null; start(); },
     start, info, done, close: closeSheet, export: exportData,
     hold: (v, b) => startHold(b),
     go: () => { wakeAudio(); S.cur.rest = 0; save(); render(); },
@@ -452,6 +642,7 @@
   };
   document.addEventListener('click', e => {
     if (e.target === sheet) { closeSheet(); return; }
+    if (Date.now() < mute) return; // konec přejetí není klepnutí
     const b = e.target.closest('[data-a]');
     if (b && !b.disabled) actions[b.dataset.a](b.dataset.v, b);
   });
