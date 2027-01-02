@@ -129,14 +129,14 @@
         [bdN, 2.0], [{ ...bdN, arm: bdReach, armL: bdArm, footL: bdLeg }, 2.0],
         [bdN, 2.0], [{ ...bdN, arm: bdArm, armL: bdReach, foot: bdLeg, footL: bdN.foot }, 2.0]],
       cues: ['Ruce pod rameny, kolena pod boky.', 'Natáhni opačnou ruku a nohu do dálky, ne do výšky.', 'V natažení vydrž 2 vteřiny.'],
-      watch: 'Boky nech rovně, jako bys měl na zádech sklenici vody.'
+      watch: 'Boky nech rovně, jako by na zádech stála sklenice vody.'
     },
     fly: {
       name: 'Rozpažky na rovné lavičce', target: 'Prsa', muscles: ['chest'], palm: [0, 0.8, -1], db: 'pair', bench: 'back', flatback: 1, yaw: 48, pitch: 24,
       frames: [
         [{ p: [0, 0.58], th: -90, ...seatFeet, arm: { u: [0.05, 1, 0.12], f: [0, 1, -0.16] } }, 3.0],
         [{ p: [0, 0.58], th: -90, ...seatFeet, arm: { u: [0.25, -0.02, 1], f: [0.12, 0.5, 0.9] } }, 1.8]],
-      cues: ['Lokty měj mírně pokrčené a úhel neměň.', 'Spouštěj 3 sekundy, jen dokud cítíš příjemný tah v prsou.', 'Nahoru jako bys objímal strom.'],
+      cues: ['Lokty měj mírně pokrčené a úhel neměň.', 'Spouštěj 3 sekundy, jen dokud cítíš příjemný tah v prsou.', 'Nahoru jako při objímání stromu.'],
       watch: 'Ber lehčí činky než na tlaky. Níž než do úrovně ramen nechoď.'
     },
     neutral: {
@@ -307,7 +307,7 @@
       ['Lež na zádech, kolena pokrčená.', 'Spouštěj, až se lokty lehce dotknou země.', 'Na vteřinu zastav a zatlač nahoru.'], 'Lokty o zem nebouchej, jen ji lízni.'),
     squeeze: V('Tlak se stlačenými činkami', 'Vnitřní prsa, triceps', 'chest triceps', 'chest triceps', [40, 24], { palm: [0, 0, -1], db: 'pair' },
       [[{ ...floor, arm: { h: [-0.43, 0.57, 0.102], pole: [0.5, -0.2, 1], hd: [0, 1, 0] } }, 2.6], [{ ...floor, arm: { h: [-0.35, 0.30, 0.102], pole: [0.5, -0.2, 1], hd: [0, 1, 0] } }, 1.8]],
-      ['Činky drž vedle sebe a pořád je tlač k sobě.', 'Spouštěj pomalu k hrudníku.', 'Nahoru jdi, aniž bys povolil stisk.'], 'Ber lehčí činky než na běžný tlak, práci dělá stisk.'),
+      ['Činky drž vedle sebe a pořád je tlač k sobě.', 'Spouštěj pomalu k hrudníku.', 'Nahoru jdi, stisk přitom nepovoluj.'], 'Ber lehčí činky než na běžný tlak, práci dělá stisk.'),
     inclinepush: V('Kliky o lavičku', 'Prsa, triceps, lehčí kliky', 'chest triceps abs', 'chest deltF triceps abs', [28, 12], { palm: [0, -1, 0], bench: 'cross', benchBox: [0.50, 0.44] },
       [[{ p: [-0.065, 0.704], th: 51, foot: [-0.70, 0.18, 0.08], knee: [0, -1, 0], toe: [0.5, -0.8, 0], arm: pr([0.43, 0.474, 0.24]) }, 2.6], [{ p: [0.063, 0.520], th: 66, foot: [-0.70, 0.18, 0.08], knee: [0, -1, 0], toe: [0.4, -0.8, 0], arm: pr([0.43, 0.474, 0.24]) }, 1.6]],
       ['Ruce na lavičce o něco šíř než ramena.', 'Tělo drž v jedné přímce.', 'Hrudník spouštěj k hraně lavičky.'], 'Lavička se nesmí hýbat, opři ji o zeď.', 'Místo lavičky poslouží i pevný stůl nebo gauč.'),
@@ -429,11 +429,85 @@
       ['Chodidla na šířku ramen.', 'Zadek posílej dozadu, ruce předpaž.', 'Jdi jen do pohodlné hloubky.'], 'Lehce a plynule, tohle je rozcvička.')
   });
 
+  // ---------- další varianty: hlavně prsa a ruce ----------
+  // Střídavé provedení: jedna ruka cvičí (a → b), druhá zůstává v poloze rest.
+  const turns = (body, a, b, rest = a, t = [1.3, 2.3]) => [[{ ...body, arm: a, armL: rest }, t[0]], [{ ...body, arm: b, armL: rest }, t[1]], [{ ...body, arm: rest, armL: a }, t[0]], [{ ...body, arm: rest, armL: b }, t[1]]];
+  const back = (th, y = 0.57) => ({ p: [0, y], th, ...seatFeet }), prone = EX.row.frames[0][0], lean = EX.supportrow.frames[0][0], bent = EX.onearm.frames[0][0];
+  const sides = 'Opěrku nastav asi na 35–45° a lehni si na ni hrudníkem.';
+  Object.assign(EX, {
+    incneutral: V('Šikmý tlak s dlaněmi k sobě', 'Horní prsa, triceps, šetrný k ramenům', 'chest delts triceps', 'chest deltF triceps', [42, 16], { palm: [0, 0, -1], db: 'pair', bench: 'back' },
+      [[{ ...back(-60), arm: { u: [0.05, 1, 0.06], f: [0, 1, -0.06] } }, 2.6], [{ ...back(-60), arm: { u: [0.62, -0.62, 0.32], f: [0.02, 1, 0] } }, 1.6]],
+      ['Dlaně míří celou dobu k sobě.', 'Lokty veď šikmo u těla.', 'Dolů 2–3 sekundy, nahoru plynule.'], 'Hlavu i záda nech opřené, neprohýbej se.', 'Opěrku nastav asi na 30°.'),
+    benchsqueeze: V('Stlačený tlak na lavičce', 'Vnitřní prsa, triceps', 'chest triceps', 'chest triceps', [40, 24], { palm: [0, 0, -1], db: 'pair', bench: 'back', flatback: 1 },
+      [[{ ...back(-90, 0.58), arm: { h: [-0.43, 1.063, 0.102], pole: [0.5, -0.2, 1], hd: [0, 1, 0] } }, 2.6], [{ ...back(-90, 0.58), arm: { h: [-0.35, 0.793, 0.102], pole: [0.5, -0.2, 1], hd: [0, 1, 0] } }, 1.8]],
+      ['Činky drž vedle sebe a pořád je tlač k sobě.', 'Spouštěj pomalu k hrudníku.', 'Stisk nepovoluj ani nahoře.'], 'Ber lehčí činky než na běžný tlak.'),
+    altbench: V('Střídavý tlak na rovné lavičce', 'Prsa, triceps, střed těla', 'chest delts triceps', 'chest deltF triceps abs', [40, 22], { palm: [1, 0, 0], db: 'pair', bench: 'back', flatback: 1 },
+      turns(back(-90, 0.58), { u: [0.05, 1, 0.08], f: [0, 1, -0.05] }, { u: [0.5, -0.2, 0.8], f: [0, 1, 0] }, undefined, [1.6, 1.8]),
+      ['Obě činky drž nahoře, spouštěj vždy jen jednu.', 'Druhá ruka zůstává pevně natažená.', 'Trup se nepřetáčí, břicho drž zpevněné.'], 'Vezmi o stupeň lehčí činky než na tlak oběma rukama.'),
+    widepush: V('Široké kliky', 'Prsa, ramena', 'chest delts', 'chest deltF triceps abs', [28, 14], { palm: [0, -1, 0] },
+      [[{ ...EX.pushup.frames[0][0], arm: { h: [0.45, 0.035, 0.34], pole: [-0.7, 0.2, 1], hd: [1, -0.05, 0.15] } }, 2.6], [{ ...EX.pushup.frames[1][0], arm: { h: [0.45, 0.035, 0.34], pole: [-0.7, 0.2, 1], hd: [1, -0.05, 0.15] } }, 1.6]],
+      ['Ruce asi o dlaň širší než u běžných kliků.', 'Hrudník spouštěj mezi dlaně.', 'Tělo drž jako prkno.'], 'Lokty nesmí mířit kolmo do stran, veď je lehce dozadu.'),
+    altfly: V('Střídavé rozpažky na lavičce', 'Prsa, střed těla', 'chest', 'chest', [48, 24], { palm: [0, 0.8, -1], db: 'pair', bench: 'back', flatback: 1 },
+      turns(back(-90, 0.58), { u: [0.05, 1, 0.12], f: [0, 1, -0.10] }, { u: [0.25, -0.02, 1], f: [0.12, 0.5, 0.9] }, undefined, [1.7, 1.9]),
+      ['Jedna činka zůstává nahoře, druhá se otevírá.', 'Loket mírně pokrčený, úhel neměň.', 'Spouštěj 3 sekundy.'], 'Níž než do úrovně ramen nechoď. Stačí lehká činka.'),
+    onewide: V('Přítah jednoruč, loket od těla', 'Horní záda, zadní ramena', 'back delts', 'traps back deltR biceps', [EX.onearm.yaw, EX.onearm.pitch], { palm: [-1, 0, 0], palmL: EX.onearm.palmL, db: 'right', one: 1, bench: EX.onearm.bench, ...(EX.onearm.benchBox ? { benchBox: EX.onearm.benchBox } : {}) },
+      [[{ ...bent, arm: { u: [0.04, -1, 0.14], f: [0, -1, 0.06] } }, 1.5], [{ ...bent, arm: { u: [-0.20, 0.0, 0.98], f: [0.04, -1, 0.04] } }, 2.6]],
+      ['Kolenem a rukou se opři o lavičku.', 'Loket táhni do strany a nahoru.', 'Nahoře na vteřinu zastav.'], 'Ber lehčí činku než na běžný přítah. Trup nevytáčej.'),
+    altrow: V('Střídavé přítahy v opoře hrudníku', 'Záda, biceps', 'back biceps', 'lats back traps biceps', [-28, 14], { palm: 'med', db: 'pair', bench: 'prone' },
+      turns(prone, { u: [0.02, -1, 0.14], f: [0, -1, 0.06] }, { u: [-0.9, -0.05, 0.35], f: [0.1, -1, -0.08] }),
+      ['Táhni jednu činku, druhá volně visí.', 'Loket veď dozadu ke kyčli.', 'Ruce střídej po každém opakování.'], 'Hrudník zůstává na opěrce, nevytáčej se.', sides),
+    underrow: V('Přítahy podhmatem v opoře hrudníku', 'Široký sval zádový, biceps', 'back biceps', 'lats back biceps', [-28, 14], { palm: 'front', db: 'pair', bench: 'prone' },
+      [[{ ...prone, arm: { u: [0.02, -1, 0.14], f: [0, -1, 0.06] } }, 1.5], [{ ...prone, arm: { u: [-0.9, -0.10, 0.30], f: [0.1, -1, -0.02] } }, 2.4]],
+      ['Dlaně míří dopředu.', 'Lokty táhni podél těla ke kyčlím.', 'Dolů pomalu, až se záda protáhnou.'], 'Ozve se loket? Přejdi na úchop s dlaněmi k sobě.', sides),
+    altcurl: V('Střídavý bicepsový zdvih vsedě', 'Biceps', 'biceps', 'biceps', [40, 10], { palm: 'front', db: 'pair', bench: 'back' },
+      turns(back(-18), { u: [-0.10, -1, 0.34], f: [0.02, -1, 0.28] }, { u: [0, -1, 0.28], f: [0.6, 0.8, 0.10] }),
+      ['Ruce střídej po každém opakování.', 'Lokty zůstávají u těla.', 'Dolů pomalu 3 sekundy.'], 'Nenakláněj se za činkou, záda nech opřená.', 'Opěrku nastav asi na 70°.'),
+    holdcurl: V('Střídavý zdvih s výdrží', 'Biceps, dlouhé napětí', 'biceps', 'biceps', [40, 8], { palm: 'front', db: 'pair' },
+      turns(straight, { u: [-0.04, -1, 0.38], f: [0.02, -1, 0.34] }, { u: [0.02, -1, 0.30], f: [0.6, 0.8, 0.06] }, { u: [0, -1, 0.34], f: [1, 0.02, 0.10] }),
+      ['Jednu činku drž v pravém úhlu a nehýbej s ní.', 'Druhou rukou udělej celé opakování.', 'Pak ruce vystřídej.'], 'Vezmi lehčí činky, výdrž unaví rychle. Nezaklánej se.'),
+    widecurl: V('Bicepsový zdvih do stran', 'Biceps, vnitřní část', 'biceps', 'biceps', [20, 8], { palm: 'front', db: 'pair' },
+      [[{ ...straight, arm: { u: [-0.02, -1, 0.30], f: [0.06, -1, 0.55] } }, 1.5], [{ ...straight, arm: { u: [0.02, -1, 0.26], f: [0.42, 0.72, 0.52] } }, 2.6]],
+      ['Předloktí míří šikmo do stran.', 'Lokty drž u žeber.', 'Dolů pomalu 3 sekundy.'], 'Ber lehčí činky. Lokty se nesmí odlepit od těla.'),
+    inchammer: V('Kladivový zdvih na šikmé lavičce', 'Biceps v protažení, předloktí', 'biceps forearm', 'biceps forearm', [42, 12], { palm: 'med', db: 'pair', bench: 'back' },
+      [[{ ...back(-42), arm: { u: [-0.10, -1, 0.26], f: [0.02, -1, 0.20] } }, 1.5], [{ ...back(-42), arm: { u: [-0.02, -1, 0.24], f: [0.62, 0.78, 0.06] } }, 2.8]],
+      ['Paže visí svisle, lokty se nehýbou.', 'Palce míří nahoru.', 'Dolů 3 sekundy do protažení.'], 'Ramena nech opřená, nepadají dopředu.', 'Opěrku nastav asi na 50°.'),
+    spiderham: V('Kladivový zdvih v opoře hrudníku', 'Biceps, předloktí, bez švihu', 'biceps forearm', 'biceps forearm', [-28, 14], { palm: 'med', db: 'pair', bench: 'prone' },
+      [[{ ...prone, arm: { u: [0.06, -1, 0.12], f: [0.08, -1, 0.10] } }, 1.5], [{ ...prone, arm: { u: [0.08, -1, 0.12], f: [0.85, 0.50, 0.04] } }, 2.8]],
+      ['Paže visí svisle dolů.', 'Palce míří nahoru, hýbe se jen předloktí.', 'Dolů 3 sekundy.'], 'Švih tu nepomůže, ber lehčí činky.', sides),
+    leankick: V('Zapažování s oporou o koleno', 'Triceps, bez lavičky', 'triceps', 'triceps', [25, 10], { palm: 'med', palmL: [0, -1, 0], db: 'right', one: 1 },
+      [[{ ...lean, arm: { u: [-0.93, -0.30, 0.28], f: [0.14, -1, 0.06] } }, 1.6], [{ ...lean, arm: { u: [-0.93, -0.30, 0.28], f: [-0.93, -0.34, 0.20] } }, 2.8]],
+      ['Volnou rukou se opři nad koleno.', 'Loket zvedni k boku a nehýbej s ním.', 'Natahuj jen předloktí dozadu.'], 'Loket nepropínej natvrdo. Když se ozve, skonči.'),
+    benchkick: V('Zapažování jednoruč v opoře', 'Triceps', 'triceps', 'triceps', [EX.onearm.yaw, EX.onearm.pitch], { palm: 'med', palmL: EX.onearm.palmL, db: 'right', one: 1, bench: EX.onearm.bench, ...(EX.onearm.benchBox ? { benchBox: EX.onearm.benchBox } : {}) },
+      [[{ ...bent, arm: { u: [-0.97, -0.06, 0.26], f: [0.10, -1, 0.06] } }, 1.6], [{ ...bent, arm: { u: [-0.97, -0.06, 0.26], f: [-0.97, -0.08, 0.20] } }, 2.8]],
+      ['Kolenem a rukou se opři o lavičku.', 'Paže je vodorovně, loket se nehýbe.', 'Zpátky pomalu 3 sekundy.'], 'Stačí lehká činka. Trup drž rovně jako stůl.'),
+    closeincpush: V('Úzké kliky o lavičku', 'Triceps, prsa, lehčí kliky', 'triceps chest', 'triceps chest deltF', [28, 12], { palm: [0, -1, 0], bench: 'cross', benchBox: EX.inclinepush.benchBox },
+      EX.inclinepush.frames.map(([f, t]) => [{ ...f, arm: { h: [0.43, 0.474, 0.145], pole: [-1, 0.2, 0.35], hd: [1, -0.05, 0] } }, t]),
+      ['Ruce na lavičce na šířku hrudníku.', 'Lokty veď podél žeber.', 'Nahoru tlač hlavně tricepsem.'], 'Lavička se nesmí hýbat, opři ji o zeď. Jdi jen do hloubky, která loktům nevadí.', 'Místo lavičky poslouží i pevný stůl nebo gauč.'),
+    altpress: V('Střídavý tlak nad hlavu vsedě', 'Přední a boční ramena', 'delts triceps', 'deltF deltM triceps', [50, 10], { palm: [1, 0, 0], db: 'pair', bench: 'back' },
+      turns(seat, { u: [0.30, -0.45, 0.80], f: [0.04, 1, 0.02] }, { u: [0.10, 1, 0.30], f: [0, 1, 0] }),
+      ['Tlač jednu činku, druhá čeká u ucha.', 'Ruce střídej po každém opakování.', 'Trup drž rovně, neuhýbej do strany.'], 'Neprohýbej se. Když rameno píchne, vrať se k upažování.', 'Opěrku nastav skoro svisle a opři si záda.'),
+    neutpress: V('Tlak nad hlavu, dlaně k sobě', 'Přední ramena, šetrnější úchop', 'delts triceps', 'deltF deltM triceps', [50, 10], { palm: [0, 0, -1], db: 'pair', bench: 'back' },
+      [[{ ...seat, arm: { u: [0.72, -0.60, 0.42], f: [0.02, 1, 0.04] } }, 1.6], [{ ...seat, arm: { u: [0.14, 1, 0.24], f: [0, 1, 0] } }, 2.6]],
+      ['Dlaně míří k sobě, lokty před tělem.', 'Tlač svisle nahoru.', 'Dolů pomalu k ramenům.'], 'Neprohýbej se v bedrech, záda nech opřená.', 'Opěrku nastav skoro svisle a opři si záda.'),
+    scaption: V('Upažování šikmo dopředu', 'Boční ramena, šetrnější úhel', 'delts', 'deltM deltF', [58, 8], { palm: 'med', db: 'pair' },
+      [[{ ...straight, arm: { u: [0.06, -1, 0.26], f: [0.12, -1, 0.22] } }, 1.5], [{ ...straight, arm: { u: [0.58, -0.04, 0.85], f: [0.68, 0.0, 0.76] } }, 2.6]],
+      ['Paže zvedej šikmo mezi předpažení a upažení.', 'Palce míří nahoru.', 'Jen do výšky ramen.'], 'Ramena nekrč k uším, stačí lehké činky.'),
+    onelat: V('Upažování jednoruč ve stoje', 'Boční ramena', 'delts', 'deltM', [62, 8], { palm: 'med', db: 'right', one: 1 },
+      [[{ ...straight, arm: { u: [0.04, -1, 0.26], f: [0.12, -1, 0.22] }, armL: { u: [0, -1, 0.3], f: [0.15, -1, 0.1] } }, 1.5], [{ ...straight, arm: { u: [0.2, -0.04, 1], f: [0.36, -0.04, 0.95] }, armL: { u: [0, -1, 0.3], f: [0.15, -1, 0.1] } }, 2.6]],
+      ['Stůj rovně, váha na obou nohách.', 'Zvedej do výšky ramen.', 'Dolů pomalu, bez pádu.'], 'Neuhýbej tělem na druhou stranu.'),
+    revwrist: V('Zvedání hřbetu ruky vsedě', 'Horní strana předloktí', 'forearm', 'forearm', [50, 16], { palm: [-0.3, -1, 0], db: 'pair', bench: 'flat', benchBox: [-0.62, 0.10, 0.44] },
+      EX.wristcurl.frames.map(([f, t], i) => [{ ...f, arm: { ...f.arm, hd: i ? [0.86, 0.50, 0] : [0.75, -0.66, 0] } }, t]),
+      ['Předloktí polož na stehna, dlaně dolů.', 'Zvedej jen hřbety rukou.', 'Dolů pomalu 3 sekundy.'], 'Opravdu lehká činka. Pomáhá i loktům, ale nesmí bolet.', 'Sedni si na lavičku, židli nebo kraj postele.'),
+    seatshrug: V('Krčení ramen vsedě', 'Horní trapézy', 'back', 'trapU', [-140, 12], { palm: 'med', db: 'pair', bench: 'back' },
+      [[{ ...seat, arm: { u: [0.02, -1, 0.24], f: [0.05, -1, 0.22] } }, 1.5], [{ ...seat, lift: 0.045, arm: { u: [0.02, -1, 0.24], f: [0.05, -1, 0.22] } }, 2.2]],
+      ['Záda opři, činky visí po stranách.', 'Zvedni ramena rovně k uším.', 'Nahoře na vteřinu vydrž.'], 'Ramena nekruž, hlavu drž rovně.', 'Opěrku nastav skoro svisle.')
+  });
+
   // Podložka pod cviky na zemi (délka v metrech).
-  for (const id of 'deadbug bridge birddog pushup kneepush closepush plank highplank bear warmbridge onebridge revcrunch heeltap bicycle floort floorpress squeeze floorfly floorclose quadrow quadkick quadrear'.split(' ')) EX[id].mat = 1.9;
+  for (const id of 'widepush deadbug bridge birddog pushup kneepush closepush plank highplank bear warmbridge onebridge revcrunch heeltap bicycle floort floorpress squeeze floorfly floorclose quadrow quadkick quadrear'.split(' ')) EX[id].mat = 1.9;
   for (const id in EX) if (EX[id].frames[0][0].p[1] === 0.474) EX[id].mat = 1;
   // Ruce položené naplocho (podlaha, lavička, zeď). Jinde jsou prsty uvolněné, nebo svírají činku.
-  for (const id of 'pushup inclinepush kneepush declinepush closepush highplank bear birddog onecalf onearm quadrow quadkick quadrear plank warmbridge onebridge revcrunch heeltap bicycle floort wallsit'.split(' ')) EX[id].flat = 1;
+  for (const id of 'widepush closeincpush onewide leankick benchkick pushup inclinepush kneepush declinepush closepush highplank bear birddog onecalf onearm quadrow quadkick quadrear plank warmbridge onebridge revcrunch heeltap bicycle floort wallsit'.split(' ')) EX[id].flat = 1;
 
   // Brief ke cviku: body = nastavení těla, tip = představa, která pomůže, feel = kde to má být cítit, not = co je signál k opravě.
   const BRIEF = {
@@ -460,7 +534,7 @@
     widerow: { body: { Lopatky: 'nahoře k sobě a na vteřinu podrž', Břicho: 'opřené, nezvedej hrudník', Ramena: 'dolů od uší', Pohled: 'šikmo k zemi', Dech: 'nahoru výdech, dolů nádech' },
       tip: 'Lokty rozevírej jako křídla a mezi lopatkami zmáčkni míček.', feel: 'Mezi lopatkami a vzadu na ramenou.', not: 'Cítíš krk nebo trapézy? Uber váhu a ramena drž níž.' },
     curl: { body: { Lopatky: 'lehce stažené, opřené o lavičku', Břicho: 'zpevni, záda se neodlepují', Lokty: 'u těla, míří pořád dolů', Pohled: 'rovně před sebe', Dech: 'nahoru výdech, dolů nádech' },
-      tip: 'Nahoře zatlač malíček k rameni, jako bys naléval ze džbánu.', feel: 'V přední straně paže.', not: 'Cítíš přední ramena? Lokty ti ujíždějí dopředu.' },
+      tip: 'Nahoře zatlač malíček k rameni, jako při nalévání ze džbánu.', feel: 'V přední straně paže.', not: 'Cítíš přední ramena? Lokty ti ujíždějí dopředu.' },
     hammer: { body: { Lopatky: 'lehce stažené, ramena dolů', Břicho: 'zpevni, bez houpání', Zápěstí: 'rovné, palec míří nahoru', Pohled: 'rovně před sebe', Dech: 'nahoru výdech, dolů nádech' },
       tip: 'Zatloukáš hřebík ve zpomaleném filmu.', feel: 'Na vnější straně paže a v horní části předloktí.', not: 'Cítíš loket? Uvolni stisk, uber váhu a dolů jdi ještě pomaleji.' },
     inccurl: { body: { Lopatky: 'opřené, ramena nepadají dopředu', Břicho: 'zpevni, bedra se neprohýbají', Lokty: 'visí svisle dolů a nehýbou se', Pohled: 'šikmo nahoru, hlava opřená', Dech: 'nahoru výdech, dolů nádech' },
@@ -474,7 +548,7 @@
     reardelt: { body: { Lopatky: 'nech je v klidu, pracují ramena', Břicho: 'hrudník i břicho přilepené k opěrce', Lokty: 'lehce pokrčené', Pohled: 'šikmo k zemi, krk dlouhý', Dech: 'nahoru výdech, dolů nádech' },
       tip: 'Rozevíráš těžké závěsy do stran.', feel: 'Vzadu na ramenou.', not: 'Cítíš hlavně střed zad? Táhneš dozadu. Veď ruce víc do stran a ber lehčí činky.' },
     bridge: { body: { Břicho: 'zpevni, žebra stáhni dolů', Pánev: 'podsaď ještě před zvednutím', Nohy: 'paty blízko zadku, kolena od sebe', Pohled: 'do stropu, brada lehce k hrudníku', Dech: 'nahoru výdech, dolů nádech' },
-      tip: 'Nahoře stiskni hýždě, jako bys v nich držel minci.', feel: 'V hýždích, trochu vzadu ve stehnech.', not: 'Cítíš bedra? Jdeš moc vysoko. Cítíš křeč ve stehnech? Dej paty blíž k sobě.' },
+      tip: 'Nahoře stiskni hýždě, jako by v nich byla mince.', feel: 'V hýždích, trochu vzadu ve stehnech.', not: 'Cítíš bedra? Jdeš moc vysoko. Cítíš křeč ve stehnech? Dej paty blíž k sobě.' },
     deadbug: { body: { Břicho: 'zpevni a stáhni žebra dolů', Pánev: 'podsaď, bedra přitiskni k zemi', Ramena: 'uvolněná, hlava leží', Pohled: 'do stropu', Dech: 'při natažení dlouhý výdech' },
       tip: 'Pod bedry máš list papíru a nikdo ti ho nesmí vytáhnout.', feel: 'Hluboko v břiše.', not: 'Cítíš bedra? Natahuj nohu kratší kus nebo výš nad zemí.' },
     birddog: { body: { Lopatky: 'odtlač zem, hrudník se nepropadá', Břicho: 'přitáhni pupík lehce k páteři', Pánev: 'rovně, boky se nevytáčejí', Pohled: 'na zem mezi ruce', Dech: 'při natažení výdech' },
@@ -499,6 +573,28 @@
     lean: { Lopatky: 'začni stažením lopatky, pak táhni', Břicho: 'zpevni, trup se nevytáčí', Pánev: 'rovně, oba boky stejně vysoko', Pohled: 'na zem asi metr před sebe', Dech: 'nahoru výdech, dolů nádech' }
   };
   const TIPS = {
+    incneutral: ['floor', 'Tlačíš dvě krabice do horní police.', 'V horních prsou a tricepsu.', 'Cítíš jen ramena? Dej opěrku o stupeň níž.'],
+    benchsqueeze: ['floor', 'Drtíš mezi činkami ořech po celou sérii.', 'Uprostřed prsou.', 'Necítíš prsa? Uber váhu a víc tlač činky k sobě.'],
+    altbench: ['floor', 'Druhá činka je zabetonovaná ve vzduchu.', 'V prsou, tricepsu a v břiše.', 'Přetáčí tě to? Uber váhu a zapři nohy.'],
+    widepush: ['push', 'Chceš zem roztrhnout rukama od sebe.', 'V prsou, víc na krajích.', 'Cítíš ramena? Dej ruce o kousek blíž k sobě.'],
+    altfly: ['floor', 'Jednou rukou držíš strop, druhou otevíráš knihu.', 'Tah přes prsa na straně, která cvičí.', 'Cítíš biceps? Víc pokrč loket a uber váhu.'],
+    onewide: ['lean', 'Startuješ sekačku do strany.', 'Mezi lopatkami a vzadu na rameni.', 'Cítíš krk? Krčíš rameno, uber váhu.'],
+    altrow: ['lean', 'Pilou řežeš poleno, jednou rukou a pak druhou.', 'Na boku zad pod podpažím.', 'Cítíš biceps? Povol stisk a táhni loktem.'],
+    underrow: ['lean', 'Lokty strkáš do zadních kapes.', 'Dole na bocích zad a v bicepsu.', 'Cítíš loket? Otoč dlaně k sobě.'],
+    altcurl: ['stand', 'Loket je pant přišroubovaný k žebrům.', 'V přední straně paže.', 'Cítíš rameno? Loket ti ujíždí dopředu.'],
+    holdcurl: ['stand', 'Na jedné ruce neseš tác, který se nesmí pohnout.', 'V obou bicepsech zároveň.', 'Cítíš bedra? Zakláníš se. Uber váhu.'],
+    widecurl: ['stand', 'Otevíráš dvě křídla dveří zdola nahoru.', 'Na vnitřní straně bicepsu.', 'Cítíš rameno? Lokty přitiskni k žebrům.'],
+    inchammer: ['stand', 'Zatloukáš hřebík ve zpomaleném filmu.', 'V bicepsu, dole příjemný tah.', 'Cítíš přední rameno? Dej opěrku výš.'],
+    spiderham: ['lean', 'Předloktí je jeřáb, paže jen visí.', 'Na vnější straně paže a v předloktí.', 'Cítíš ramena? Lokty ti ujíždějí dopředu.'],
+    leankick: ['lean', 'Loket je pant u dveří.', 'V zadní straně paže, nejvíc v natažení.', 'Švihneš? Činka je moc těžká.'],
+    benchkick: ['lean', 'Sypeš písek za sebe, hýbe se jen předloktí.', 'V zadní straně paže.', 'Cítíš rameno? Loket ti klesá, uber váhu.'],
+    closeincpush: ['push', 'Lokty jedou po kolejích podél žeber.', 'V zadní straně paže.', 'Cítíš loket? Zkrať pohyb nebo přejdi na zapažování.'],
+    altpress: ['stand', 'Podáváš střídavě věci na vysokou skříň.', 'V ramenou.', 'Cítíš bedra? Zpevni břicho a opři záda.'],
+    neutpress: ['stand', 'Zasouváš dva kufry do horní přihrádky.', 'Vpředu na ramenou a v tricepsu.', 'Cítíš krk? Ramena drž dál od uší.'],
+    scaption: ['stand', 'Rukama ukazuješ velké písmeno V.', 'Na vnější a přední straně ramen.', 'Cítíš trapézy? Krčíš ramena. Uber váhu.'],
+    onelat: ['stand', 'Posouváš činku ke zdi, ne nahoru.', 'Na vnější straně ramene.', 'Cítíš bok? Nakláníš se, uber váhu.'],
+    revwrist: ['lean', 'Přidáváš plyn na motorce oběma rukama.', 'Na horní straně předloktí.', 'Cítíš zápěstí? Zkrať pohyb a uber váhu.'],
+    seatshrug: ['stand', 'Rameny odpovídáš „já nevím“, jen hodně pomalu.', 'Mezi krkem a rameny.', 'Cítíš krk? Hlavu drž rovně a uber váhu.'],
     floorpress: ['floor', 'Odtlačuj sebe do země, ne činky od sebe.', 'V prsou a v tricepsu.', 'Cítíš přední ramena? Dej lokty blíž k tělu.'],
     squeeze: ['floor', 'Drtíš mezi činkami ořech po celou sérii.', 'Uprostřed prsou.', 'Necítíš prsa? Uber váhu a víc tlač činky k sobě.'],
     inclinepush: ['push', 'Odtlačuj lavičku od sebe a tělo nes jako prkno.', 'V prsou a tricepsu.', 'Cítíš bedra? Podsaď pánev a stiskni hýždě.'],
@@ -560,13 +656,15 @@
 
   // Které svaly cvik opravdu unaví; podle toho se počítá regenerace.
   const LOAD = {
-    'chest triceps': 'bench neutral incline bandpress pushup floorpress squeeze inclinepush kneepush declinepush', chest: 'fly incfly floorfly lowfly', 'back biceps': 'row onearm widerow pulldown bandrow supportrow quadrow', back: 'straightarm',
-    traps: 'shrug', biceps: 'curl hammer inccurl bandcurl standcurl standhammer crosscurl spider conccurl', triceps: 'pushdown ropedown kickback floorclose closepush quadkick', delts: 'lateral reardelt facepull standlat floort quadrear', front: 'press standpress frontraise', forearm: 'revcurl wristcurl farmer', calves: 'calfraise onecalf', legs: 'squat lunge bridge gobsquat sumo wallsit onebridge'
+    'chest triceps': 'incneutral benchsqueeze altbench widepush bench neutral incline bandpress pushup floorpress squeeze inclinepush kneepush declinepush', chest: 'altfly fly incfly floorfly lowfly', 'back biceps': 'onewide altrow underrow row onearm widerow pulldown bandrow supportrow quadrow', back: 'straightarm',
+    traps: 'shrug seatshrug', biceps: 'altcurl holdcurl widecurl inchammer spiderham curl hammer inccurl bandcurl standcurl standhammer crosscurl spider conccurl', triceps: 'leankick benchkick closeincpush pushdown ropedown kickback floorclose closepush quadkick', delts: 'scaption onelat lateral reardelt facepull standlat floort quadrear', front: 'altpress neutpress press standpress frontraise', forearm: 'revcurl wristcurl revwrist farmer', calves: 'calfraise onecalf', legs: 'squat lunge bridge gobsquat sumo wallsit onebridge'
   };
   for (const m in LOAD) for (const id of LOAD[m].split(' ')) EX[id].load = m.split(' ');
 
   // Startovní zátěž: kg na jednu činku (váha asi na 10 opakování), nebo síla gumy 0–2.
   const START = {
+    incneutral: { kg: 12 }, benchsqueeze: { kg: 10 }, altbench: { kg: 12 }, altfly: { kg: 6 }, onewide: { kg: 10 }, altrow: { kg: 12 }, underrow: { kg: 12 }, altcurl: { kg: 8 }, holdcurl: { kg: 6 }, widecurl: { kg: 6 }, inchammer: { kg: 6 }, spiderham: { kg: 6 },
+    leankick: { kg: 4 }, benchkick: { kg: 4 }, altpress: { kg: 8 }, neutpress: { kg: 8 }, scaption: { kg: 4 }, onelat: { kg: 4 }, revwrist: { kg: 2 }, seatshrug: { kg: 14 },
     bench: { kg: 14 }, neutral: { kg: 14 }, incline: { kg: 12 }, fly: { kg: 6 }, incfly: { kg: 6 }, row: { kg: 12 }, onearm: { kg: 16 }, curl: { kg: 8 }, hammer: { kg: 8 }, inccurl: { kg: 6 }, widerow: { kg: 8 }, kickback: { kg: 4 },
     revcurl: { kg: 6 }, wristcurl: { kg: 6 }, farmer: { kg: 16 }, shrug: { kg: 14 }, calfraise: { kg: 12 }, frontraise: { kg: 4 }, suitcase: { kg: 12 },
     floorpress: { kg: 14 }, squeeze: { kg: 10 }, floorfly: { kg: 6 }, lowfly: { kg: 4 }, supportrow: { kg: 14 }, quadrow: { kg: 12 }, standcurl: { kg: 8 }, standhammer: { kg: 8 }, crosscurl: { kg: 8 }, spider: { kg: 6 }, conccurl: { kg: 6 },
@@ -574,97 +672,39 @@
     lateral: { kg: 4 }, reardelt: { kg: 4 }, squat: { kg: 14 }, lunge: { kg: 6 }, bridge: { kg: 16 },
     bandpress: { band: 1 }, pulldown: { band: 1 }, bandrow: { band: 1 }, straightarm: { band: 0 }, facepull: { band: 0 }, bandcurl: { band: 1 }, pushdown: { band: 0 }, ropedown: { band: 0 }
   };
-  // Týdny: [série, od, do] pro hlavní (M), doplňkové (I) a nožní (L) cviky, kliky (P) a střed těla (C); f = násobek váhy.
-  const WEEKS = [
-    { name: 'Základ', note: 'Technika a klidné tempo', f: 1, X: [2, 12, 14], M: [3, 10, 12], I: [3, 12, 14], L: [2, 10, 12], P: [3, 8, 10], C: [2, 8, 10], s: 25 },
-    { name: 'Objem', note: 'Víc sérií a opakování', f: 0.9, X: [3, 15, 17], M: [4, 12, 14], I: [3, 15, 17], L: [2, 12, 14], P: [3, 10, 12], C: [2, 10, 12], s: 30 },
-    { name: 'Síla', note: 'Těžší činky, méně opakování', f: 1.15, X: [3, 10, 12], M: [4, 6, 8], I: [3, 10, 12], L: [2, 8, 10], P: [3, 12, 14], C: [2, 8, 10], s: 35 },
-    { name: 'Odlehčení', note: 'Lehčí týden, svaly doženou růst', f: 0.8, X: [2, 12, 12], M: [2, 10, 10], I: [2, 12, 12], L: [2, 10, 10], P: [2, 8, 8], C: [2, 8, 8], s: 25, easy: 1 }
-  ];
-  // Rozložení podle počtu tréninků v týdnu. Málo dní = celé tělo a vícekloubové cviky, víc dní = dělený trénink a víc izolace.
-  // Hlídá se: velké svaly aspoň 2× týdně (od 2 dnů), prsa a ruce kolem 10 a víc sérií týdně (nohy schválně méně), na jeden sval nejvýš asi 11 sérií za trénink
-  // a po sobě jdoucí dny bez stejných hlavních svalů (celé tělo se cvičí ob den).
-  const SPLIT = {
-    1: { name: 'Celé tělo jednou týdně', why: 'Jen velké cviky, které zapojí víc svalů najednou. Udrží tě ve formě, pro viditelný růst přidej aspoň druhý den.', days: {
-      A: ['Celé tělo', ['squat bench row press onearm floorclose curl', 'lunge incline onearm pushup row floorclose standhammer', 'gobsquat bench row incline onearm closepush curl', 'squat neutral row press onearm floorclose curl']] } },
-    2: { name: 'Celé tělo dvakrát týdně', why: 'Každý sval dostane práci dvakrát. Základ jsou tlaky, přítahy a dřepy, na ruce zbývá jeden nebo dva cviky.', days: {
-      A: ['Celé tělo, hlavně prsa', ['squat bench row incline floorclose curl', 'lunge bench onearm incline floorclose hammer', 'gobsquat incline row bench kickback curl', 'squat bench row pushup floorclose curl']],
-      B: ['Celé tělo, hlavně záda a ramena', ['onearm neutral bridge press widerow hammer kickback', 'row neutral squat standpress inccurl kickback', 'onearm neutral bridge press widerow inccurl floorclose', 'onearm incline bridge press hammer kickback']] } },
-    3: { name: 'Celé tělo třikrát týdně', why: 'Každý trénink má tlak, přítah a nohy a pokaždé jiný důraz. Zbytek času jde na ruce a ramena.', days: {
-      A: ['Celé tělo, důraz na prsa', ['bench row squat incfly curl kickback', 'incline onearm lunge fly hammer pushdown', 'bench row gobsquat incfly curl kickback', 'neutral row squat fly curl kickback']],
-      B: ['Celé tělo, důraz na záda', ['onearm incline bridge lateral hammer floorclose plank', 'row neutral bridge lateral inccurl floorclose deadbug', 'onearm incline bridge lateral hammer floorclose highplank', 'onearm bench bridge lateral hammer floorclose']],
-      C: ['Celé tělo, důraz na ruce a ramena', ['neutral widerow press lunge inccurl pushdown calfraise', 'bench widerow standpress squat curl kickback calfraise', 'neutral widerow press lunge inccurl pushdown onecalf', 'incline widerow press lunge inccurl kickback']] } },
-    4: { name: 'Dělený trénink, čtyři dny', why: 'Prsa, záda i ruce přijdou na řadu dvakrát týdně a na každou partii zbývá místo i na izolované cviky.', days: {
-      A: ['Prsa, triceps a nohy', ['bench incfly pushup pushdown lunge calfraise', 'incline fly pushup kickback squat onecalf', 'bench neutral incfly pushdown squat calfraise', 'neutral fly pushup pushdown lunge calfraise']],
-      B: ['Záda, biceps a předloktí', ['onearm widerow curl hammer shrug revcurl plank', 'row onearm inccurl hammer revcurl deadbug', 'onearm row curl hammer shrug wristcurl highplank', 'row widerow curl shrug revcurl birddog']],
-      C: ['Nohy, ramena a břicho', ['squat lateral reardelt bridge calfraise suitcase birddog', 'lunge lateral reardelt bridge onecalf bicycle revcrunch', 'gobsquat reardelt lateral lunge calfraise suitcase plank', 'bridge squat reardelt lateral calfraise bicycle']],
-      D: ['Horní tělo a ruce', ['incline row press fly inccurl kickback', 'neutral onearm standpress incfly hammer pushdown', 'incline row press fly inccurl kickback', 'bench onearm press inccurl kickback wristcurl']] } },
-    5: { name: 'Dělený trénink, pět dní', why: 'Prsa s tricepsem a záda s bicepsem dvakrát týdně, nohy a ramena mezi nimi. Tréninky jsou kratší a mají víc izolovaných cviků.', days: {
-      A: ['Prsa, triceps a nohy', ['bench incfly pushup kickback lunge', 'incline fly pushup kickback squat', 'bench incfly neutral kickback lunge', 'bench fly pushup kickback lunge']],
-      B: ['Záda a biceps', ['row widerow inccurl hammer revcurl', 'onearm widerow curl hammer revcurl', 'row widerow inccurl crosscurl revcurl', 'row widerow inccurl hammer']],
-      C: ['Nohy, ramena a břicho', ['squat bridge lateral reardelt calfraise suitcase', 'lunge bridge lateral reardelt onecalf bicycle', 'gobsquat lunge lateral reardelt calfraise suitcase', 'squat bridge lateral reardelt calfraise']],
-      D: ['Horní prsa, ramena a triceps', ['incline press fly floorclose plank', 'neutral standpress incfly floorclose deadbug', 'incline press lowfly floorclose highplank', 'incline press fly floorclose']],
-      E: ['Záda, biceps a trapézy', ['onearm row curl conccurl shrug wristcurl', 'row supportrow inccurl spider shrug wristcurl', 'onearm supportrow curl conccurl shrug farmer', 'onearm curl conccurl shrug wristcurl']] } },
-    6: { name: 'Tlaky, tahy a nohy dvakrát', why: 'Nejvíc prostoru pro izolaci: jednou těžší velké cviky, podruhé lehčí cviky na jednu partii. Jeden den v týdnu je volno.', days: {
-      A: ['Prsa a triceps, těžší', ['bench neutral incfly floorclose', 'incline bench fly kickback', 'bench incline fly kickback', 'bench incfly floorclose']],
-      B: ['Záda a biceps, těžší', ['row onearm curl hammer', 'onearm supportrow inccurl hammer', 'row onearm curl crosscurl', 'row curl hammer']],
-      C: ['Nohy, lýtka a břicho', ['squat bridge calfraise suitcase plank', 'lunge bridge onecalf bicycle deadbug', 'gobsquat lunge calfraise suitcase highplank', 'squat bridge calfraise bicycle']],
-      D: ['Ramena, horní prsa a triceps', ['incline lowfly press lateral kickback pushdown', 'pushup incfly standpress lateral floorclose pushdown', 'pushup lowfly press standlat floorclose pushdown', 'incline fly press lateral kickback']],
-      E: ['Záda, biceps a předloktí, izolace', ['widerow conccurl spider shrug revcurl', 'widerow curl conccurl shrug wristcurl', 'widerow inccurl spider shrug revcurl', 'widerow conccurl shrug revcurl']],
-      F: ['Hýždě, zadní ramena a břicho', ['onebridge lunge reardelt calfraise revcrunch', 'squat onebridge reardelt calfraise heeltap', 'onebridge squat quadrear onecalf bicycle', 'onebridge lunge reardelt heeltap']] } }
-  };
-  SPLIT[7] = { name: 'Šest tréninků a jeden lehký den', why: 'Svaly rostou při odpočinku, proto je sedmý den jen lehký střed těla bez činek. Klidně ho vynech.', days: { ...SPLIT[6].days, G: ['Lehký den, střed těla', ['birddog deadbug plank', 'heeltap birddog highplank', 'deadbug bear birddog', 'birddog deadbug plank']] } };
-  const TYPE = { M: 'bench neutral incline row onearm floorpress supportrow quadrow', L: 'squat lunge bridge gobsquat sumo wallsit onebridge', P: 'pushup inclinepush kneepush declinepush closepush', C: 'deadbug birddog plank highplank bear revcrunch heeltap suitcase bicycle', X: 'revcurl wristcurl farmer shrug calfraise onecalf press standpress frontraise' };
+  const TYPE = { M: 'bench neutral incline row onearm floorpress supportrow quadrow incneutral altbench altrow underrow', L: 'squat lunge bridge gobsquat sumo wallsit onebridge', P: 'pushup inclinepush kneepush declinepush closepush widepush closeincpush', C: 'deadbug birddog plank highplank bear revcrunch heeltap suitcase bicycle', X: 'revcurl wristcurl farmer shrug calfraise onecalf press standpress frontraise altpress neutpress revwrist seatshrug' };
   // Skupiny zaměnitelných cviků: stejná partie, jiné provedení nebo vybavení.
   const FAMILY = {
-    'Tlaky na prsa': 'bench incline neutral floorpress squeeze pushup inclinepush kneepush declinepush bandpress', 'Rozpažky na prsa': 'fly incfly floorfly lowfly',
-    'Přítahy na záda': 'onearm row widerow supportrow quadrow bandrow pulldown straightarm', Biceps: 'curl inccurl hammer standcurl standhammer crosscurl conccurl spider bandcurl',
-    Triceps: 'kickback quadkick floorclose closepush pushdown ropedown', 'Boční ramena': 'lateral standlat', 'Přední ramena': 'press standpress frontraise', Předloktí: 'revcurl wristcurl farmer', Trapézy: 'shrug farmer', Lýtka: 'calfraise onecalf', 'Šikmé břicho': 'suitcase bicycle', 'Zadní ramena': 'reardelt quadrear floort facepull',
+    'Tlaky na prsa': 'bench incline neutral incneutral altbench floorpress squeeze benchsqueeze pushup widepush inclinepush kneepush declinepush bandpress', 'Rozpažky na prsa': 'fly incfly altfly floorfly lowfly',
+    'Přítahy na záda': 'onearm row altrow underrow widerow onewide supportrow quadrow bandrow pulldown straightarm', Biceps: 'curl altcurl inccurl hammer inchammer standcurl holdcurl widecurl standhammer crosscurl conccurl spider spiderham bandcurl',
+    Triceps: 'kickback benchkick leankick quadkick floorclose closepush closeincpush pushdown ropedown', 'Boční ramena': 'lateral standlat onelat scaption', 'Přední ramena': 'press neutpress altpress standpress frontraise', Předloktí: 'revcurl wristcurl revwrist farmer', Trapézy: 'shrug seatshrug farmer', Lýtka: 'calfraise onecalf', 'Šikmé břicho': 'suitcase bicycle', 'Zadní ramena': 'reardelt quadrear floort facepull',
     Nohy: 'squat gobsquat sumo lunge wallsit', Hýždě: 'bridge onebridge', 'Střed těla': 'deadbug birddog plank highplank bear revcrunch heeltap',
     'Rozcvička ramen': 'pullapart armraise', 'Rozcvička nohou': 'warmbridge airsquat'
   };
-  for (const f in FAMILY) for (const id of FAMILY[f].split(' ')) { if (EX[id].fam) continue; EX[id].fam = f; EX[id].alts = FAMILY[f].split(' '); EX[id].needs = EX[id].bench ? 'lavička' : EX[id].anchor || EX[id].pullband ? 'guma' : EX[id].db ? 'jen činky' : 'bez náčiní'; }
-  const SIDE = 'onecalf suitcase bicycle onearm lunge deadbug birddog supportrow quadrow quadkick quadrear crosscurl conccurl onebridge heeltap', SEC = 'farmer plank highplank bear wallsit';
-  const typeOf = id => Object.keys(TYPE).find(k => TYPE[k].split(' ').includes(id)) || 'I';
-  const REST = { X: 50, M: 100, I: 60, L: 75, P: 75, C: 45 };
-  const warmUp = [
-    { id: 'pullapart', sets: 1, lo: 15, hi: 15, rest: 15, band: 0, warm: 1 },
-    { id: 'warmbridge', sets: 1, lo: 12, hi: 12, rest: 30, warm: 1 }
+  // Stejný pohyb: dva cviky z jednoho řádku si v jednom tréninku nejde vybrat, i když mají jinou lavičku, postoj nebo úchop.
+  const SAME = [
+    'bench incline neutral incneutral altbench floorpress squeeze benchsqueeze bandpress', 'floorclose floorpress squeeze', 'pushup widepush inclinepush kneepush declinepush closepush closeincpush', 'fly incfly altfly floorfly lowfly',
+    'onearm row altrow underrow supportrow quadrow bandrow', 'widerow onewide', 'pulldown straightarm', 'curl altcurl holdcurl widecurl inccurl standcurl conccurl spider bandcurl', 'hammer inchammer spiderham standhammer crosscurl',
+    'kickback benchkick leankick quadkick', 'pushdown ropedown', 'lateral standlat onelat scaption', 'press neutpress altpress standpress frontraise', 'wristcurl revwrist', 'shrug seatshrug', 'reardelt quadrear floort facepull',
+    'squat gobsquat sumo wallsit', 'bridge onebridge', 'calfraise onecalf', 'plank highplank bear', 'deadbug birddog', 'revcrunch heeltap bicycle'
   ];
-  // Sestaví položku tréninku pro daný týden (0–3); first = první hlavní cvik s rozcvičovací sérií.
-  function make(id, week, first, n) {
-    const w = WEEKS[week], k = typeOf(id), [sets, lo, hi] = w[k], it = { id, sets, lo, hi, rest: REST[k], f: w.f, ...START[id] };
-    if (w.easy) it.easy = 1;
-    if (n <= 2 && k === 'L') it.sets++; // málo tréninků: nohy potřebují víc sérií najednou
-    if (first && it.kg) it.prep = 1;
-    if (SIDE.split(' ').includes(id)) it.side = 1;
-    if (SEC.split(' ').includes(id)) Object.assign(it, { sec: 1, lo: w.s, hi: w.s + 10 });
-    return it;
-  }
-  // Náhrada za cvik na místě n ve dni d.
-  window.swapItem = (d, n, id) => {
-    const old = PLAN[d].items[n];
-    if (old.warm) return { ...old, id, band: undefined, ...(id === 'pullapart' ? { band: 0 } : {}) };
-    return make(id, PLAN[d].week - 1, n === warmUp.length, PLAN[d].n);
+  // Kolik práce dá jedna série cviku které partii: 1 = hlavní, 0,5 = pomáhá.
+  const WORK = {
+    'prsa 1, triceps .5, ramena .5': 'incneutral altbench benchsqueeze widepush bench incline neutral floorpress squeeze bandpress pushup inclinepush kneepush declinepush', 'prsa 1': 'altfly fly incfly floorfly', 'prsa 1, ramena .5': 'lowfly',
+    'záda 1, biceps .5': 'altrow underrow onewide onearm row supportrow quadrow bandrow widerow pulldown', 'záda 1': 'straightarm',
+    'biceps 1': 'altcurl holdcurl widecurl inchammer spiderham curl inccurl standcurl conccurl spider bandcurl hammer standhammer crosscurl',
+    'triceps 1': 'benchkick leankick kickback quadkick pushdown ropedown', 'triceps 1, prsa .5, ramena .5': 'floorclose closepush closeincpush',
+    'ramena 1, triceps .5': 'press standpress altpress neutpress', 'ramena 1': 'scaption onelat frontraise lateral standlat reardelt quadrear floort facepull',
+    'předloktí 1, biceps .5': 'revcurl', 'předloktí 1': 'wristcurl revwrist', 'předloktí 1, trapézy .5': 'farmer', 'trapézy 1': 'shrug seatshrug',
+    'stehna 1, hýždě .5': 'squat gobsquat sumo lunge', 'stehna .5': 'wallsit', 'hýždě 1': 'bridge onebridge', 'lýtka 1': 'calfraise onecalf',
+    'břicho 1': 'deadbug birddog plank highplank bear revcrunch heeltap', 'šikmé břicho 1': 'suitcase bicycle'
   };
-  window.itemOf = (id, week = 0) => make(id, week);
-  // Příbuzné cviky: co zvedneš u jednoho, napoví váhu u ostatních. NEAR = odkud vzít hrubší odhad, když ve skupině zatím nic není.
-  window.KIN = {
-    press: 'bench neutral incline floorpress squeeze floorclose', fly: 'fly incfly floorfly lowfly', row: 'row onearm widerow supportrow quadrow',
-    curl: 'curl hammer inccurl standcurl standhammer crosscurl conccurl spider', kick: 'kickback quadkick', over: 'press standpress frontraise', side: 'lateral standlat', rear: 'reardelt quadrear',
-    legs: 'squat gobsquat sumo lunge', hip: 'bridge', fore: 'revcurl wristcurl', hold: 'farmer shrug suitcase', calf: 'calfraise'
+  const SIDE = 'altbench altfly onewide altrow altcurl holdcurl leankick benchkick altpress onelat onecalf suitcase bicycle onearm lunge deadbug birddog supportrow quadrow quadkick quadrear crosscurl conccurl onebridge heeltap', SEC = 'farmer plank highplank bear wallsit';
+  // Příbuzné cviky: co zvedneš u jednoho, napoví váhu u ostatních.
+  const KIN = {
+    press: 'bench neutral incline incneutral altbench benchsqueeze floorpress squeeze floorclose', fly: 'fly incfly altfly floorfly lowfly', row: 'row onearm altrow underrow widerow onewide supportrow quadrow',
+    curl: 'altcurl holdcurl widecurl inchammer spiderham curl hammer inccurl standcurl standhammer crosscurl conccurl spider', kick: 'kickback benchkick leankick quadkick', over: 'press neutpress altpress standpress frontraise', side: 'lateral standlat onelat scaption', rear: 'reardelt quadrear',
+    legs: 'squat gobsquat sumo lunge', hip: 'bridge', fore: 'revcurl wristcurl revwrist', hold: 'farmer seatshrug shrug suitcase', calf: 'calfraise'
   };
-  for (const g in KIN) { KIN[g] = KIN[g].split(' '); for (const id of KIN[g]) EX[id].kin = g; }
-  window.NEAR = { fly: 'press', kick: 'press', over: 'press', side: 'over', rear: 'row', press: 'over', row: 'curl', curl: 'row', fore: 'curl', hip: 'legs', calf: 'legs', hold: 'row' };
-  // Klíč dne: '1A' až '4D' pro čtyři tréninky týdně, jinak '3-1A' (počet tréninků, týden, den). Jdou po sobě tak, jak se cvičí.
-  window.PLAN = {};
-  for (const n in SPLIT) WEEKS.forEach((w, i) => {
-    for (const d in SPLIT[n].days) {
-      const [title, weeks] = SPLIT[n].days[d];
-      PLAN[(+n === 4 ? '' : n + '-') + (i + 1) + d] = { n: +n, title, week: i + 1, letter: d, items: [...warmUp, ...weeks[i].split(' ').map((id, k) => make(id, i, k === 0, +n))] };
-    }
-  });
-  window.SPLIT = SPLIT;
-  window.WEEKS = WEEKS;
-  window.BANDS = ['Lehká', 'Střední', 'Silná'];
+  window.LAB = { V, pr, turns, back, stand, straight, kneel, floor, quad, bdN, bdArm, hang, floorArm, floorArmUp, bridgeLow, bridgeTop, hipArm, goblet, seat, seatFeet, lap, BODY, LOAD, START, TYPE, FAMILY, SAME, WORK, SIDE: SIDE.split(' '), SEC: SEC.split(' '), KIN };
 })();

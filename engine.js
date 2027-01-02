@@ -128,11 +128,13 @@
     return out;
   }
 
-  // Klouby sítě v klidové póze (pravá strana, levá je zrcadlová).
+  // Klouby sítě v klidové póze (pravá strana, levá je zrcadlová). Žena má stejné délky kostí a užší ramena.
+  const BODY = { m: { file: 'body.bin', z: 0.1673 }, f: { file: 'bodyf.bin', z: 0.140 } };
+  let sex = 'm', restFr, restAx;
   const REST = { sh: [0.0248, 1.3896, 0.1673], elbow: [0.0224, 1.1732, 0.3603], wrist: [0.2043, 1.0505, 0.4893], hip: [0, 0.9136, 0.1065], knee: [0.0335, 0.4977, 0.1441], ankle: [0.0221, 0.08, 0.1905], toe: [0.9988, 0, 0.0499], hd: [0.7042, -0.52, 0.4835] };
-  const restFr = frames({ P: [0, 0.9136, 0], T: [0, 1, 0], F: [1, 0, 0], head: 0, sides: [1, -1].map(k => {
+  const rest = () => frames({ P: [0, 0.9136, 0], T: [0, 1, 0], F: [1, 0, 0], head: 0, sides: [1, -1].map(k => {
     const o = { s: k };
-    for (const j in REST) o[j] = k > 0 ? REST[j] : flip(REST[j]);
+    for (const j in REST) { const a = [...REST[j]]; if (j === 'sh' || j === 'elbow' || j === 'wrist') a[2] += BODY[sex].z - BODY.m.z; o[j] = k > 0 ? a : flip(a); }
     o.f = norm(sub(o.wrist, o.elbow));
     return o;
   }) }, [0.0195, -0.6665, -0.7452]);
@@ -168,7 +170,8 @@
     }
     return o;
   }
-  const restAx = axes(restFr);
+  const setSex = v => { sex = v === 'f' ? 'f' : 'm'; L.shoulder = BODY[sex].z; restFr = rest(); restAx = axes(restFr); };
+  setSex('m');
   const ball = q => at(at(q.ankle, q.toe, 0.142), q.fu, -0.051); // kloub, ve kterém se ohýbají prsty nohy
   function boneData(fr) {
     const ax = axes(fr), data = new Float32Array(NB * 12);
@@ -194,7 +197,7 @@
   }
 
   // ---------- náčiní ----------
-  const IRON = [0.13, 0.13, 0.15], PAD = [0.15, 0.155, 0.18], FRAME = [0.21, 0.215, 0.245], STEEL = [0.55, 0.56, 0.60], BAND = [0.50, 0.72, 0.98], DOOR = [0.13, 0.14, 0.18], MAT = [0.15, 0.20, 0.31];
+  const IRON = [0.13, 0.13, 0.15], PAD = [0.15, 0.155, 0.18], FRAME = [0.21, 0.215, 0.245], STEEL = [0.55, 0.56, 0.60], BAND = [0.50, 0.72, 0.98], STRAP = [0.20, 0.21, 0.24], TOWEL = [0.72, 0.70, 0.66], LOOP = [0.93, 0.42, 0.55], BALL = [0.24, 0.34, 0.52], WOOD = [0.36, 0.27, 0.20], DOOR = [0.13, 0.14, 0.18], MAT = [0.15, 0.20, 0.31];
   function capsule(a, b, r0, r1, col, o) {
     const d = sub(b, a), l = len(d), Y = l > 1e-5 ? mul(d, 1 / l) : [0, 1, 0];
     const X = norm(cross(Math.abs(Y[2]) < 0.9 ? [0, 0, 1] : [1, 0, 0], Y));
@@ -203,6 +206,7 @@
   const box = (c, X, Y, hf, r, col, o) => ({ c, X, Y, Z: cross(X, Y), h: hf.map(v => Math.max(0, v - r)), r0: r, r1: r, col, ...o });
   const GRIP = [0.088, 0.027]; // střed úchopu vůči zápěstí: podél ruky, směrem do dlaně
 
+  const holds = ex => ex.db === 'pair' || ex.db === 'right' || ex.anchor || ex.pullband || ex.bar || ex.kb || ex.hang || ex.under || ex.wheel || ex.dips;
   function gear(ex, fr, kg) {
     const out = [], hex = [], { P, T, F } = fr;
     const loc = (t, f, z) => add(add(at(P, T, t), mul(F, f)), [0, 0, z]);
@@ -215,14 +219,15 @@
     const grips = fr.sides.map(q => add(at(q.wrist, q.hd, GRIP[0]), mul(q.pf, GRIP[1])));
     if (ex.db === 'pair' || ex.db === 'right') fr.sides.forEach((q, i) => { if (!i || ex.db === 'pair') db(grips[i], cross(q.pf, q.hd)); });
     else if (ex.db === 'goblet') db(at(mul(add(grips[0], grips[1]), 0.5), T, -0.07), T);
-    else if (ex.db === 'hip') db(loc(0.095, 0.189, 0), [0, 0, 1]);
+    else if (ex.db === 'hip') db(loc(ex.bench ? 0.045 : 0.095, 0.189, 0), [0, 0, 1]);
     if (ex.anchor) {
       const A = [...ex.anchor, 0];
+      const col = ex.strap ? STRAP : ex.towel ? TOWEL : BAND, w = ex.strap || ex.towel ? 0.010 : 0.007;
       fr.sides.forEach((q, i) => {
         const g = norm(cross(q.pf, q.hd));
-        out.push(capsule(grips[i], A, 0.007, 0.007, BAND, { nofit: 1 }), capsule(at(grips[i], g, -0.058), at(grips[i], g, 0.058), 0.014, 0.014, IRON));
+        out.push(capsule(grips[i], A, w, w, col, { nofit: 1 }), capsule(at(grips[i], g, -0.058), at(grips[i], g, 0.058), 0.014, 0.014, IRON));
       });
-      out.push(box([A[0] + 0.04 * Math.sign(A[0]), 1.02, 0], [1, 0, 0], [0, 1, 0], [0.022, 1.02, 0.42], 0.012, DOOR, { nofit: 1, noshadow: 1 }));
+      if (!ex.strap) out.push(box([A[0] + 0.04 * Math.sign(A[0]), 1.02, 0], [1, 0, 0], [0, 1, 0], [0.022, 1.02, 0.42], 0.012, DOOR, { nofit: 1, noshadow: 1 }));
       out.push(capsule(A, A, 0.024, 0.024, STEEL));
     }
     if (ex.pullband) {
@@ -230,6 +235,30 @@
       mid[0] = Math.max(mid[0], fr.sides[0].sh[0] + 0.17);
       out.push(capsule(grips[0], mid, 0.008, 0.008, BAND), capsule(mid, grips[1], 0.008, 0.008, BAND));
     }
+    if (ex.bar) { // velká osa s kotouči
+      const c = ex.bar === 'hip' ? loc(0.028, 0.150, 0) : mul(add(grips[0], grips[1]), 0.5), R = 0.10 + 0.10 * Math.sqrt(Math.min(1, (kg || 20) / 80));
+      c[2] = 0; out.push(capsule(at(c, [0, 0, 1], -0.80), at(c, [0, 0, 1], 0.80), 0.0135, 0.0135, STEEL, { nofit: 1 }));
+      for (const z of [-0.66, 0.66]) hex.push({ c: at(c, [0, 0, 1], z), X: [1, 0, 0], Y: [0, 0, 1], Z: [0, 1, 0], R, l: 0.022, disc: 1 });
+    }
+    if (ex.kb) { // kettlebell: držadlo v dlani, koule visí ve směru ruky, nebo leží na předloktí
+      const q = fr.sides[0], both = ex.kb === 'both', c = both ? mul(add(grips[0], grips[1]), 0.5) : grips[0], R = 0.064 + 0.030 * Math.sqrt(Math.min(1, (kg || 12) / 32));
+      const d = ex.kbrack ? norm(add(mul(q.pf, -1), mul(q.hd, -0.35))) : norm(both ? [q.hd[0], q.hd[1], 0] : q.hd), ax = both ? [0, 0, 1] : norm(cross(q.pf, q.hd)), m = at(c, d, R + 0.055);
+      out.push(capsule(at(c, ax, -0.058), at(c, ax, 0.058), 0.015, 0.015, IRON), capsule(m, m, R, R, IRON));
+      for (const s of [-1, 1]) out.push(capsule(at(c, ax, s * 0.058), at(m, ax, s * R * 0.62), 0.014, 0.017, IRON));
+    }
+    if (ex.hang) { const [x, y] = ex.hang; out.push(capsule([x, y, -0.5], [x, y, 0.5], 0.016, 0.016, STEEL)); for (const z of [-0.53, 0.53]) out.push(box([x, 1.13, z], [1, 0, 0], [0, 1, 0], [0.05, 1.13, 0.03], 0.01, DOOR, { noshadow: 1 })); }
+    if (ex.dips) for (const z of [-ex.dips[1], ex.dips[1]]) { out.push(capsule([-0.32, ex.dips[0], z], [0.32, ex.dips[0], z], 0.017, 0.017, STEEL)); for (const x of [-0.30, 0.30]) out.push(capsule([x, 0.02, z + Math.sign(z) * 0.03], [x, ex.dips[0], z], 0.018, 0.018, FRAME)); }
+    if (ex.under) fr.sides.forEach((q, i) => { const g = norm(cross(q.pf, q.hd)), t = ex.under === 'foot' ? fr.sides[0] : q, e = at(at(t.ankle, t.toe, 0.07), t.fu, -0.075), col = ex.towel ? TOWEL : BAND; out.push(capsule(grips[i], e, 0.008, 0.008, col), capsule(at(grips[i], g, -0.05), at(grips[i], g, 0.05), 0.013, 0.013, ex.towel ? TOWEL : IRON)); });
+    if (ex.footband) { const A = [...ex.footband, 0.1], q = fr.sides[0], e = at(q.ankle, q.sd, -0.05); out.push(capsule(e, A, 0.007, 0.007, BAND, { nofit: 1 }), capsule(at(e, q.kb, -0.04), at(e, q.kb, 0.04), 0.03, 0.03, IRON), box([A[0] + 0.04 * Math.sign(A[0]), 1.02, 0], [1, 0, 0], [0, 1, 0], [0.022, 1.02, 0.42], 0.012, DOOR, { nofit: 1, noshadow: 1 })); }
+    if (ex.loop) { // odporová smyčka nad koleny nebo u kotníků
+      const [a, b] = fr.sides.map(q => ex.loop === 'knee' ? { c: at(q.knee, q.td, -0.075), f: q.tb, o: q.to, r: 0.064 } : { c: at(q.ankle, q.sd, -0.06), f: q.kb, o: q.to, r: 0.040 });
+      const pt = (e, f, o) => at(at(e.c, e.f, f * e.r), e.o, o * e.r);
+      for (const f of [-1, 1]) out.push(capsule(pt(a, f, 0.2), pt(b, f, 0.2), 0.010, 0.010, LOOP));
+      for (const e of [a, b]) for (const f of [-1, 1]) out.push(capsule(pt(e, f, 0.2), pt(e, 0, 1.02), 0.010, 0.010, LOOP));
+    }
+    if (ex.gym) { const k = ex.gym === 'feet' ? fr.sides[0].ankle : mul(add(fr.sides[0].elbow, fr.sides[1].wrist), 0.5); const c = [k[0], 0.26, 0]; out.push(capsule(c, c, 0.26, 0.26, BALL)); }
+    if (ex.wheel) { const c = mul(add(grips[0], grips[1]), 0.5); c[2] = 0; out.push(capsule([c[0], c[1], -0.15], [c[0], c[1], 0.15], 0.014, 0.014, IRON)); hex.push({ c, X: [1, 0, 0], Y: [0, 0, 1], Z: [0, 1, 0], R: 0.088, l: 0.022, disc: 1 }); }
+    if (ex.table) { const [x0, x1, y] = ex.table; out.push(box([(x0 + x1) / 2, y - 0.016, 0], [1, 0, 0], [0, 1, 0], [(x1 - x0) / 2, 0.016, 0.46], 0.006, WOOD)); for (const x of [x0 + 0.09, x1 - 0.06]) for (const z of [-0.42, 0.42]) out.push(box([x, y / 2 - 0.016, z], [1, 0, 0], [0, 1, 0], [0.022, y / 2 - 0.016, 0.022], 0.005, WOOD)); }
     const beam = (a, b, w = 0.024) => { const Y = norm(sub(b, a)); out.push(box(mul(add(a, b), 0.5), cross(Y, [0, 0, 1]), Y, [w, len(sub(b, a)) / 2, w], 0.006, FRAME)); };
     const leg = (x, top) => { beam([x, top, 0], [x, 0.04, 0]); out.push(box([x, 0.022, 0], [1, 0, 0], [0, 1, 0], [0.032, 0.022, 0.21], 0.008, FRAME)); };
     if (ex.wall) out.push(box([ex.wall, 1.0, 0], [1, 0, 0], [0, 1, 0], [0.03, 1.0, 0.7], 0.012, DOOR, { nofit: 1, noshadow: 1 }));
@@ -315,7 +344,7 @@
   const MFS = `
     #extension GL_OES_standard_derivatives : enable
     precision highp float;
-    uniform vec3 col; uniform float sh,kind; uniform vec4 hem;
+    uniform vec3 col; uniform float sh,kind,fem; uniform vec4 hem,top;
     varying vec3 n,w,rp; varying float ao; varying vec2 mv; ${LIGHT}
     void main(){
       if(sh>0.5){ gl_FragColor=vec4(0.0,0.0,0.0,0.22); return; }
@@ -328,8 +357,20 @@
         float cloth=smoothstep(-px,px,sd);
         float seam=smoothstep(0.0022+px,0.0012,abs(low-0.016))+smoothstep(0.0022+px,0.0012,abs(waist-0.024));
         base=mix(base,vec3(0.045,0.046,0.052)+0.05*seam,cloth); gloss=mix(gloss,0.05,cloth);
+        float hide=cloth*hem.z;
+        if(fem>0.5){ // sportovní top a vlasy
+          float line=mix(1.318+1.6*p.z*p.z, 1.335, step(rp.x,0.0)), side=mix(0.168,0.100,smoothstep(1.245,1.345,rp.y));
+          float cup=min(rp.y-1.158,min(line-rp.y,side-p.z)), strap=min(0.0150-abs(p.z-0.083),rp.y-1.25);
+          float tp=max(cup,min(strap,0.30-p.z)); tp=min(tp,1.47-rp.y);
+          float c2=smoothstep(-px,px,tp);
+          float band=smoothstep(0.0022+px,0.0012,abs(rp.y-1.182));
+          base=mix(base,vec3(0.045,0.046,0.052)+0.05*band,c2); gloss=mix(gloss,0.05,c2); hide=max(hide,c2*top.x);
+          float hl=1.616+0.062*smoothstep(0.02,0.10,rp.x)*(1.0-0.45*smoothstep(0.015,0.062,p.z))-0.125*smoothstep(0.010,-0.050,rp.x);
+          float hr=smoothstep(-px,px,rp.y-hl);
+          float st=0.5+0.5*cos(6.2832*atan(p.z,rp.y-1.56)/0.085); base=mix(base,vec3(0.17,0.108,0.074)*(0.82+0.30*st*st),hr); gloss=mix(gloss,0.5,hr);
+        }
         // mv.x = vzdálenost dovnitř od okraje svalu (v metrech × 4), mv.y = poloha napříč vlákny
-        float d=mv.x*0.25, e=max(fwidth(d),0.0004), m=smoothstep(-e,e,d)*(1.0-cloth*hem.z);
+        float d=mv.x*0.25, e=max(fwidth(d),0.0004), m=smoothstep(-e,e,d)*(1.0-hide);
         if(m>0.0){
           float s=mv.y, ps=max(length(fwidth(rp)),0.0002);
           float fine=1.0-smoothstep(0.25,0.9,ps/0.005), mid=1.0-smoothstep(0.25,0.9,ps/0.012);
@@ -407,7 +448,7 @@
       const gl = this.gl, common = ['vp', 'sh', 'ld', 'col', 'eye', 'vx', 'vy', 'vz'];
       gl.getExtension('OES_standard_derivatives');
       this.P = this.program(PVS, PFS, [...common, 'c', 'h', 'B', 'r']);
-      this.M = this.program(MVS, MFS, [...common, 'bm', 'bulge', 'kind', 'hem']);
+      this.M = this.program(MVS, MFS, [...common, 'bm', 'bulge', 'kind', 'hem', 'fem', 'top']);
       // koule bez vrcholů na rovníku; roztažením podle znaménka z ní vznikne kapsle i zaoblený kvádr
       const N = 24, R = 15, v = [], idx = [];
       for (let i = 0; i <= R; i++) for (let j = 0; j <= N; j++) {
@@ -419,7 +460,7 @@
         idx.push(a, b, a + 1, b, b + 1, a + 1);
       }
       this.ball = { v: this.buffer(new Float32Array(v)), i: this.buffer(new Uint16Array(idx), 1), n: idx.length };
-      this.hexMesh = this.upload(...hexagon());
+      this.hexMesh = this.upload(...hexagon(6)); this.discMesh = this.upload(...hexagon(28));
       this.meshes = null;
       this.load();
       gl.enable(gl.DEPTH_TEST);
@@ -436,8 +477,11 @@
 
     async load() {
       try {
-        Stage.body = Stage.body || fetch('body.bin').then(r => { if (!r.ok) throw new Error('body.bin ' + r.status); return r.arrayBuffer(); });
-        const buf = await Stage.body, head = new Uint32Array(buf, 0, 14), out = [];
+        const who = sex, cache = Stage.body = Stage.body || {};
+        cache[who] = cache[who] || fetch(BODY[who].file).then(r => { if (!r.ok) throw new Error(BODY[who].file + ' ' + r.status); return r.arrayBuffer(); });
+        const buf = await cache[who];
+        if (who !== sex) return;
+        const head = new Uint32Array(buf, 0, 14), out = [];
         let o = 56;
         for (let i = 0; i < 7; i++) {
           const n = head[i * 2], nv = n * 20, ni = head[i * 2 + 1];
@@ -448,7 +492,7 @@
         this.meshes = { body: out[0], grip: [out[1], out[2]], flat: [out[3], out[4]], soft: [out[5], out[6]] };
         this.paint();
       } catch (e) {
-        Stage.body = null;
+        Stage.body = {};
         setTimeout(() => { if (!this.meshes) this.load(); }, 3000);
       }
     }
@@ -489,6 +533,7 @@
       this.size = sub(hi, lo);
     }
 
+    setSex(v) { if ((v === 'f' ? 'f' : 'm') === sex) return; setSex(v); this.meshes = null; this.map = null; const ex = this.ex; this.ex = null; if (this.gl) this.load(); if (ex) this.show(ex, this.kg); }
     setZoom(z) { this.zoom = Math.max(1, Math.min(4, z)); }
     resetView() { this.zoom = 1; this.yaw = (this.ex.yaw === undefined ? 35 : this.ex.yaw) * Math.PI / 180; this.pitch = (this.ex.pitch || 13) * Math.PI / 180; }
 
@@ -514,15 +559,17 @@
       vp.push(-dot(X, eye) * a, -dot(Y, eye) * b - tz * shift, tz * q + e, -tz);
 
       const { out, hex } = gear(this.ex, fr, this.kg), bones = boneData(fr), P = this.P, M = this.M, G = this.meshes;
-      const hold = this.ex.db === 'pair' || this.ex.db === 'right' || this.ex.anchor || this.ex.pullband;
+      if (sex === 'f') { const c = at(at(fr.nk, fr.HT, 0.205), fr.HF, -0.083); out.push(capsule(at(c, fr.HF, -0.004), at(c, fr.HF, 0.012), 0.034, 0.030, HAIR, { nofit: 1 })); } // drdol
+      const hold = holds(this.ex);
       for (const S of [P, M]) {
         gl.useProgram(S.pr);
         gl.uniformMatrix4fv(S.u.vp, false, vp); gl.uniform3fv(S.u.eye, eye);
         gl.uniform3fv(S.u.vx, X); gl.uniform3fv(S.u.vy, Y); gl.uniform3fv(S.u.vz, fwd);
       }
       gl.uniform4f(M.u.hem, restFr.P[1] + 0.081, restFr.P[1] - 0.146, this.ex.muscles.some(g => g === 'glutes' || g === 'legs' || g === 'hams') ? 0 : 1, 0);
+      gl.uniform1f(M.u.fem, sex === 'f' ? 1 : 0); gl.uniform4f(M.u.top, this.ex.muscles.some(g => g === 'chest' || g === 'back') ? 0 : 1, 0, 0, 0);
       const bl = [];
-      fr.sides.forEach((s2, i) => { const r = restFr.sides[i]; bl.push(...add(at(r.sh, r.ud, 0.165), mul(r.b, 0.045)), 0.013 * s2.fl); });
+      fr.sides.forEach((s2, i) => { const r = restFr.sides[i]; bl.push(...add(at(r.sh, r.ud, 0.165), mul(r.b, 0.045)), (sex === 'f' ? 0.006 : 0.013) * s2.fl); });
       gl.uniform4fv(M.u.bulge, bl);
 
       const attr = i => { for (let k = 0; k < 5; k++) k < i ? gl.enableVertexAttribArray(k) : gl.disableVertexAttribArray(k); };
@@ -554,7 +601,7 @@
           gl.disableVertexAttribArray(4); gl.vertexAttrib2f(4, -1, 0);
           fr.sides.forEach((s2, i) => mesh((hold && (s2.k > 0 || this.ex.db !== 'right') ? G.grip : this.ex.flat ? G.flat : G.soft)[i], bones, 0, WHITE));
         }
-        for (const x of hex) mesh(this.hexMesh, one(mul(x.X, x.R), mul(x.Y, x.l), mul(x.Z, x.R), x.c), 2, IRON);
+        for (const x of hex) mesh(x.disc ? this.discMesh : this.hexMesh, one(mul(x.X, x.R), mul(x.Y, x.l), mul(x.Z, x.R), x.c), 2, IRON);
       };
 
       gl.enable(gl.BLEND); gl.disable(gl.DEPTH_TEST);
@@ -572,17 +619,17 @@
       prims(0); figure();
     }
   }
-  const WHITE = [0.93, 0.92, 0.915], SOFT = [[0.20, -0.12], [0.235, -0.15], [0.225, -0.095], [0.17, -0.145], [0.165, -0.095]];
+  const HAIR = [0.17, 0.108, 0.074], WHITE = [0.93, 0.92, 0.915], SOFT = [[0.20, -0.12], [0.235, -0.15], [0.225, -0.095], [0.17, -0.145], [0.165, -0.095]];
   const MUSCLES = ['', 'chest', 'delts', 'biceps', 'triceps', 'forearm', 'abs', 'back', 'glutes', 'legs', 'hams', 'calves', 'adductors', 'deltF', 'deltM', 'deltR', 'lats', 'traps', 'trapU', 'erector', 'glutM', 'oblique'];
   const WHOLE = { delts: ['deltF', 'deltM', 'deltR'], back: ['lats', 'traps', 'back'], glutes: ['glutes', 'glutM'], abs: ['abs', 'oblique'] };
 
   // Šestihranný konec činky se zkosenou hranou, ve stejném formátu jako tělo.
-  function hexagon() {
-    const U = SCALE, tri = [];
-    const ring = (r, y) => Array.from({ length: 6 }, (_, i) => { const a = Math.PI * (i / 3 + 1 / 6); return [r * Math.cos(a), y, r * Math.sin(a)]; });
-    const R = [ring(0.80, -1), ring(1, -0.72), ring(1, 0.72), ring(0.80, 1)];
-    for (let j = 0; j < 3; j++) for (let i = 0; i < 6; i++) { const k = (i + 1) % 6; tri.push([R[j][i], R[j + 1][i], R[j + 1][k]], [R[j][i], R[j + 1][k], R[j][k]]); }
-    for (const [r, y] of [[R[0], -1], [R[3], 1]]) for (let i = 0; i < 6; i++) tri.push([[0, y, 0], r[i], r[(i + 1) % 6]]);
+  function hexagon(N) {
+    const U = SCALE, tri = [], e = N > 6 ? 0.94 : 0.80, h = N > 6 ? 0.5 : 0.72;
+    const ring = (r, y) => Array.from({ length: N }, (_, i) => { const a = 2 * Math.PI * (i + 0.5) / N; return [r * Math.cos(a), y, r * Math.sin(a)]; });
+    const R = [ring(e, -1), ring(1, -h), ring(1, h), ring(e, 1)];
+    for (let j = 0; j < 3; j++) for (let i = 0; i < N; i++) { const k = (i + 1) % N; tri.push([R[j][i], R[j + 1][i], R[j + 1][k]], [R[j][i], R[j + 1][k], R[j][k]]); }
+    for (const [r, y] of [[R[0], -1], [R[3], 1]]) for (let i = 0; i < N; i++) tri.push([[0, y, 0], r[i], r[(i + 1) % N]]);
     const dv = new DataView(new ArrayBuffer(tri.length * 60)), idx = new Uint16Array(tri.length * 3);
     tri.forEach((t, j) => {
       let n = norm(cross(sub(t[1], t[0]), sub(t[2], t[0])));
@@ -597,5 +644,5 @@
   }
 
   window.Stage = Stage;
-  window.Rig = { add, sub, mul, dot, cross, len, norm, at, restFr, sample, frames, gear, boneData };
+  window.Rig = { holds, add, sub, mul, dot, cross, len, norm, at, get restFr() { return restFr; }, sample, frames, gear, boneData };
 })();
